@@ -17,6 +17,7 @@ class Mfa extends Model
         'code_expire_le',
         'tentatives',
         'totp_secret_chiffre',
+        'totp_secret_serveur',
         'codes_recuperation',
         'last_totp_step',
         'active_le',
@@ -25,6 +26,7 @@ class Mfa extends Model
     protected $hidden = [
         'code_hash',
         'totp_secret_chiffre',
+        'totp_secret_serveur',
         'codes_recuperation',
     ];
 

@@ -6,6 +6,7 @@ use App\Exceptions\InvalidMasterPasswordException;
 use App\Helpers\SessionHelper;
 use App\Mail\CodeMfaMail;
 use App\Services\Auth\MfaService;
+use App\Services\Auth\TotpSecretStore;
 use App\Services\Coffre\CleManagementService;
 use App\Services\Coffre\CoffreService;
 use App\Services\Crypto\AesEncryptionService;
@@ -132,7 +133,10 @@ class SettingsAndMfaTest extends LegacySchemaAuditTestCase
         $this->post('/settings/totp/valider', ['code' => $code])->assertRedirect(route('settings'));
         $record = $user->mfa()->where('type', 'totp')->sole();
         self::assertTrue($record->actif);
-        self::assertStringNotContainsString($secret, $record->totp_secret_chiffre);
+        self::assertNull($record->totp_secret_chiffre, 'Le secret TOTP ne dépend plus de la KEK.');
+        self::assertNotNull($record->totp_secret_serveur);
+        self::assertStringNotContainsString($secret, $record->totp_secret_serveur);
+        self::assertSame($secret, app(TotpSecretStore::class)->reveal($record));
         self::assertCount(8, $record->codes_recuperation);
         SessionHelper::effacerCles();
         SessionHelper::stockerMfaPendante($keys['kek'], $keys['cle_privee'], 'totp');
@@ -154,6 +158,48 @@ class SettingsAndMfaTest extends LegacySchemaAuditTestCase
         $code = app(Google2FA::class)->getCurrentOtp($secret);
         self::assertTrue(app(MfaService::class)->verifierCode($user, $code));
         self::assertFalse(app(MfaService::class)->verifierCode($user, $code));
+    }
+
+    public function test_legacy_kek_totp_secret_migrates_to_server_key_on_first_success(): void
+    {
+        $user = $this->user();
+        $kek = random_bytes(32);
+        $secret = app(Google2FA::class)->generateSecretKey();
+        $mfa = $user->mfa()->create([
+            'type' => 'totp', 'actif' => true,
+            'totp_secret_chiffre' => json_encode(app(AesEncryptionService::class)->encrypt($secret, $kek)),
+        ]);
+        SessionHelper::stockerMfaPendante($kek, 'audit-private-key', 'totp');
+        self::assertTrue(app(MfaService::class)->verifierCode($user, app(Google2FA::class)->getCurrentOtp($secret)));
+
+        $mfa->refresh();
+        self::assertNull($mfa->totp_secret_chiffre);
+        self::assertSame($secret, app(TotpSecretStore::class)->reveal($mfa));
+    }
+
+    public function test_server_sealed_totp_secret_verifies_without_any_vault_key(): void
+    {
+        $user = $this->user();
+        $secret = app(Google2FA::class)->generateSecretKey();
+        $user->mfa()->create([
+            'type' => 'totp', 'actif' => true,
+            'totp_secret_serveur' => app(TotpSecretStore::class)->seal($secret),
+        ]);
+        SessionHelper::effacerCles();
+        session(['auth.mfa_type' => 'totp']);
+        self::assertTrue(app(MfaService::class)->verifierCode($user, app(Google2FA::class)->getCurrentOtp($secret)));
+    }
+
+    public function test_legacy_totp_secret_without_kek_is_refused_not_crashing(): void
+    {
+        $user = $this->user();
+        $user->mfa()->create([
+            'type' => 'totp', 'actif' => true,
+            'totp_secret_chiffre' => json_encode(app(AesEncryptionService::class)->encrypt('JBSWY3DPEHPK3PXP', random_bytes(32))),
+        ]);
+        SessionHelper::effacerCles();
+        session(['auth.mfa_type' => 'totp']);
+        self::assertFalse(app(MfaService::class)->verifierCode($user, '123456'));
     }
 
     public function test_account_deletion_requires_password_and_removes_keys_and_tokens(): void

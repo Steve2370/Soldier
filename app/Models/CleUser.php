@@ -18,6 +18,7 @@ class CleUser extends Model
         'public_key',
         'encrypted_private_key',
         'verification_master_key',
+        'master_auth_hash',
         'version_schema',
     ];
 
@@ -27,6 +28,7 @@ class CleUser extends Model
         'verification_master_key',
         'kdf_salt',
         'kdf_params',
+        'master_auth_hash',
     ];
 
     protected $casts = [

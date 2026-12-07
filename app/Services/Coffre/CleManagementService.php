@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Crypto\Contracts\CleDerivationInterface;
 use App\Services\Crypto\Contracts\CryptoAsymmetricInterface;
 use App\Services\Crypto\Contracts\EncryptionServiceInterface;
+use App\Services\Crypto\MasterAuthToken;
 
 readonly class CleManagementService
 {
@@ -16,6 +17,7 @@ readonly class CleManagementService
         private EncryptionServiceInterface $encryption,
         private CleDerivationInterface $cleDerivation,
         private CryptoAsymmetricInterface $asymmetric,
+        private MasterAuthToken $authTokens,
     ) {}
 
     /**
@@ -39,6 +41,7 @@ readonly class CleManagementService
 
         $clePriveeChiffree = $this->encryption->encrypt($clePrivee, $kek);
         $verification = $this->creerVerification($masterCle);
+        $authHash = $this->authTokens->hash($this->authTokens->fromMasterKey($masterCle));
 
         sodium_memzero($masterCle);
         sodium_memzero($kek);
@@ -53,6 +56,7 @@ readonly class CleManagementService
             'public_key' => $clePublique,
             'encrypted_private_key' => $clePriveeChiffree,
             'verification_master_key' => $verification,
+            'master_auth_hash' => $authHash,
             'version_schema' => 1,
         ]);
     }
@@ -77,6 +81,14 @@ readonly class CleManagementService
         if (!$this->verifierMasterKey($masterCle, $cleUser->verification_master_key)) {
             sodium_memzero($masterCle);
             throw new InvalidMasterPasswordException();
+        }
+
+        // Prépare la bascule zero-knowledge : chaque compte qui se connecte reçoit
+        // son hachage d'autorisation, que le navigateur saura reproduire seul.
+        if (! is_string($cleUser->master_auth_hash) || $cleUser->master_auth_hash === '') {
+            $cleUser->forceFill([
+                'master_auth_hash' => $this->authTokens->hash($this->authTokens->fromMasterKey($masterCle)),
+            ])->save();
         }
 
         $kek = $this->encryption->decrypt(
@@ -151,6 +163,7 @@ readonly class CleManagementService
 
         $nouvelleKekChiffree = $this->encryption->encrypt($cles['kek'], $nouvelleMasterCle);
         $nouvelleVerification = $this->creerVerification($nouvelleMasterCle);
+        $nouveauHachage = $this->authTokens->hash($this->authTokens->fromMasterKey($nouvelleMasterCle));
 
         \DB::transaction(function () use (
             $user,
@@ -158,12 +171,14 @@ readonly class CleManagementService
             $nouveauxParametres,
             $nouvelleKekChiffree,
             $nouvelleVerification,
+            $nouveauHachage,
         ) {
             $user->clesUser->update([
                 'kdf_salt' => $nouveauSalt,
                 'kdf_params' => $nouveauxParametres,
                 'encrypted_kek' => $nouvelleKekChiffree,
                 'verification_master_key' => $nouvelleVerification,
+                'master_auth_hash' => $nouveauHachage,
             ]);
         });
 

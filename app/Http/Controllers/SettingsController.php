@@ -10,7 +10,7 @@ use App\Mail\TotpActiveMail;
 use App\Mail\TotpDesactiveMail;
 use App\Services\Auth\MfaService;
 use App\Services\Coffre\CleManagementService;
-use App\Services\Crypto\Contracts\EncryptionServiceInterface;
+use App\Services\Auth\TotpSecretStore;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use Carbon\Carbon;
@@ -27,7 +27,7 @@ class SettingsController extends Controller
     public function __construct(
         private readonly CleManagementService $cleManagement,
         private readonly MfaService $mfaService,
-        private readonly EncryptionServiceInterface $encryption,
+        private readonly TotpSecretStore $totpSecrets,
         private readonly Google2FA $totp,
         private readonly MailDeliveryInterface $mailDelivery,
     ) {}
@@ -140,15 +140,12 @@ class SettingsController extends Controller
             return back()->withErrors(['code' => 'Code incorrect. Vérifiez votre application authenticator.']);
         }
 
-        $kek = SessionHelper::obtenirKek();
-        $secretChiffre = $this->encryption->encrypt($secret, $kek);
-        sodium_memzero($kek);
-
         $user->mfa()->updateOrCreate(
             ['type' => 'totp'],
             [
                 'actif' => true,
-                'totp_secret_chiffre' => json_encode($secretChiffre),
+                'totp_secret_serveur' => $this->totpSecrets->seal($secret),
+                'totp_secret_chiffre' => null,
                 'last_totp_step' => $valide,
                 'active_le' => now(),
             ]);

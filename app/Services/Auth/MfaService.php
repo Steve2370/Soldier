@@ -5,7 +5,6 @@ namespace App\Services\Auth;
 use App\Helpers\SessionHelper;
 use App\Mail\CodeMfaMail;
 use App\Models\User;
-use App\Services\Crypto\Contracts\EncryptionServiceInterface;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,7 +23,7 @@ class MfaService
     private const int MAX_TENTATIVES = 5;
 
     public function __construct(
-        private readonly EncryptionServiceInterface $encryption,
+        private readonly TotpSecretStore $totpSecrets,
         private readonly Google2FA $totp,
     ) {}
 
@@ -144,27 +143,19 @@ class MfaService
     {
         $mfa = $user->mfa()->where('type', 'totp')->where('actif', true)->first();
 
-        if (! $mfa || ! $mfa->totp_secret_chiffre) {
+        if (! $mfa) {
             return false;
         }
 
-        $kek = SessionHelper::obtenirKek();
-        if (! $kek) {
-            $clesPendantes = SessionHelper::obtenirMfaPendante();
-            if (! $clesPendantes) {
-                return false;
-            }
-            $kek = $clesPendantes['kek'];
+        // La KEK ne sert plus qu'à migrer un ancien secret chiffré avec elle (TotpSecretStore).
+        $kek = SessionHelper::obtenirKek() ?? SessionHelper::obtenirMfaPendante()['kek'] ?? null;
+        $secret = $this->totpSecrets->reveal($mfa, $kek);
+        if ($kek !== null) {
+            sodium_memzero($kek);
         }
-
-        $secretChiffre = json_decode($mfa->totp_secret_chiffre, true);
-        $secret = $this->encryption->decrypt(
-            $secretChiffre['ciphertext'],
-            $kek,
-            $secretChiffre['iv'],
-            $secretChiffre['tag'],
-        );
-        sodium_memzero($kek);
+        if ($secret === null) {
+            return false;
+        }
 
         try {
             $step = $this->totp->verifyKeyNewer($secret, $code, $mfa->last_totp_step ?? 0, 1);
