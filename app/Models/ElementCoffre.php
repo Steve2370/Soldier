@@ -30,12 +30,15 @@ class ElementCoffre extends Model
         'auth_tag',
         'version_schema',
         'favori',
+        'uuid',
+        'item_key_encrypted',
     ];
 
     protected $hidden = [
         'payload_encrypted',
         'iv',
         'auth_tag',
+        'item_key_encrypted',
     ];
 
     public function casts(): array
@@ -49,6 +52,11 @@ class ElementCoffre extends Model
     public function coffre(): BelongsTo
     {
         return $this->belongsTo(Coffre::class, 'coffre_id');
+    }
+
+    public function partagesElements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(PartageElement::class, 'element_id');
     }
 
     public function scopeOfType($query, string $type)

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
-    changeMasterPassword, createAccount, CryptoFormatError, decryptElement, decryptElementWithItemKey, deriveMasterKeyBytes,
+    changeMasterPassword, createAccount, deriveMasterSecrets, openAccount, CryptoFormatError, decryptElement, decryptElementWithItemKey, deriveMasterKeyBytes,
     encryptNewElement, encryptUpdatedContent, KeyStore, migrateElementToV2, openItemKey, openOwnVaultKey, openSharedItemKey,
     openSharedVaultKey, rotateItemKey, shareItemKey, toHex, unlockAccount, validateKdfParams, WrongMasterPasswordError,
     type AccountKeyMaterial, type ElementRecord,
@@ -48,6 +48,15 @@ describe('Comptes existants (format serveur)', () => {
         assert.equal(account.kek.extractable, false)
         assert.equal(account.privateKey?.extractable, false)
         assert.match(account.authToken, /^[A-Za-z0-9+/]{43}=$/)
+    })
+
+    it('dérive la preuve avec le seul sel, puis ouvre le compte sans relancer Argon2id', async () => {
+        const secrets = await deriveMasterSecrets(alice.kdf_salt, alice.kdf_params, fx.alice.master_password)
+        assert.equal(secrets.authToken, fx.alice.auth_token)
+        assert.equal(secrets.masterKey.extractable, false)
+        const account = await openAccount(alice, secrets)
+        const dk = await openOwnVaultKey(fx.coffre.data_key_encrypted, account.kek)
+        assert.deepEqual(await decryptElement(v1Element, dk), expected)
     })
 
     it('rejette un mauvais master password', async () => {

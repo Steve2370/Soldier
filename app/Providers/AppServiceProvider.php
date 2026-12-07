@@ -76,6 +76,20 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(5)->by($request->ip());
         });
 
+        // API v2 : le mot de passe du compte, par adresse et par IP.
+        RateLimiter::for('vault-login', function (Request $request) {
+            $email = is_string($request->input('email')) ? mb_strtolower(trim($request->input('email'))) : '';
+
+            return [Limit::perMinute(5)->by('vault-login:'.$email.'|'.$request->ip()), Limit::perMinute(30)->by('vault-login-ip:'.$request->ip())];
+        });
+
+        // Preuve du master password : chaque essai raté est une tentative en ligne sur le master password.
+        RateLimiter::for('vault-unlock', function (Request $request) {
+            $cle = 'vault-unlock:'.($request->user()?->id ?? $request->ip());
+
+            return [Limit::perMinute(5)->by($cle), Limit::perHour(30)->by($cle.'|h')];
+        });
+
         RateLimiter::for('mfa', function (Request $request) {
             $cle = ($request->user()?->id ?? 'invite').'|'.$request->ip();
 

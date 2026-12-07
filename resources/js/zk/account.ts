@@ -52,6 +52,7 @@ async function masterKeyFrom(bytes: Uint8Array<ArrayBuffer>): Promise<CryptoKey>
     return importAesKey(bytes, false, ['encrypt', 'decrypt', 'wrapKey', 'unwrapKey'])
 }
 
+
 /** HKDF-SHA256(clé maîtresse, info « soldier/v2/auth ») en base64. */
 export async function deriveAuthToken(masterKeyBytes: Uint8Array<ArrayBuffer>): Promise<string> {
     const ikm = await crypto.subtle.importKey('raw', masterKeyBytes, 'HKDF', false, ['deriveBits'])
@@ -80,17 +81,36 @@ async function openPrivateKey(material: AccountKeyMaterial, kek: CryptoKey): Pro
     }
 }
 
-export async function unlockAccount(material: AccountKeyMaterial, masterPassword: string): Promise<UnlockedAccount> {
-    const mkBytes = await deriveMasterKeyBytes(masterPassword, material.kdf_salt, material.kdf_params)
+/** Clé maîtresse (non exportable) et jeton d'autorisation, dérivés une seule fois. */
+export interface MasterSecrets {
+    masterKey: CryptoKey
+    authToken: string
+}
+
+/**
+ * Étape 1 du déverrouillage : seuls le sel et les paramètres sont nécessaires.
+ * Le jeton sert à prouver au serveur la connaissance du master password ; le
+ * serveur ne remet les clés chiffrées qu'après cette preuve.
+ */
+export async function deriveMasterSecrets(kdfSalt: string, kdfParams: unknown, masterPassword: string): Promise<MasterSecrets> {
+    const mkBytes = await deriveMasterKeyBytes(masterPassword, kdfSalt, kdfParams)
     try {
-        const masterKey = await masterKeyFrom(mkBytes)
-        await verify(masterKey, material.verification_master_key)
-        const kek = await unwrapKeyV1(parseEnvelopeV1(material.encrypted_kek), masterKey, false)
-        const privateKey = await openPrivateKey(material, kek)
-        return { kek, privateKey, authToken: await deriveAuthToken(mkBytes) }
+        return { masterKey: await masterKeyFrom(mkBytes), authToken: await deriveAuthToken(mkBytes) }
     } finally {
         wipe(mkBytes)
     }
+}
+
+/** Étape 2 : vérifie le master password localement et ouvre KEK et clé privée. */
+export async function openAccount(material: AccountKeyMaterial, secrets: MasterSecrets): Promise<UnlockedAccount> {
+    await verify(secrets.masterKey, material.verification_master_key)
+    const kek = await unwrapKeyV1(parseEnvelopeV1(material.encrypted_kek), secrets.masterKey, false)
+    const privateKey = await openPrivateKey(material, kek)
+    return { kek, privateKey, authToken: secrets.authToken }
+}
+
+export async function unlockAccount(material: AccountKeyMaterial, masterPassword: string): Promise<UnlockedAccount> {
+    return openAccount(material, await deriveMasterSecrets(material.kdf_salt, material.kdf_params, masterPassword))
 }
 
 /** Matériel complet d'un nouveau compte, plus la clé chiffrée de son premier coffre. */

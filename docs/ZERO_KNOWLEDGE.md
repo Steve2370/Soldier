@@ -64,10 +64,34 @@ Contenu déchiffré d'un élément v2 :
 
 Colonnes d'un élément v2 : `version_schema = 2`, `uuid`, `item_key_encrypted`, `payload_encrypted` (enveloppe v2), `label = ''`, `url = null`, `favicon_url = null`, `iv = ''`, `auth_tag = ''`.
 
+## Connexion : rien de chiffré sans preuve du master password
+
+Avec deux secrets séparés, le mot de passe du compte ne doit pas suffire à télécharger les coffres chiffrés : sinon, quiconque le vole pourrait tenter de deviner le master password hors ligne. Le serveur impose donc trois paliers :
+
+| Palier | Obtenu par | Donne accès à |
+| --- | --- | --- |
+| `auth:mfa` (10 min) | mot de passe du compte correct, MFA actif | la vérification du code seulement |
+| `vault:unlock` (10 min) | mot de passe + MFA, ou OAuth (code d'échange), ou passkey | le sel et les paramètres Argon2id, rien de chiffré |
+| `read:services` | preuve du master password : `auth_token` = HKDF(MK) comparé à `master_auth_hash` | clés du compte chiffrées et coffres chiffrés |
+
+Le TOTP est préféré au courriel quand les deux sont actifs. Les essais de preuve sont limités à 5 par minute et 30 par heure et par compte. Un compte sans `master_auth_hash` (aucune connexion depuis l'étape 1) reçoit une réponse 409 qui l'invite à se connecter une fois sur le site.
+
+API v2 (`routes/api.php`) :
+
+| Méthode | Route | Palier requis | Réponse |
+| --- | --- | --- | --- |
+| POST | `/api/v2/auth/login` | — | `deverrouillage` ou 428 `mfa_required` |
+| POST | `/api/v2/auth/mfa` | `auth:mfa` | `deverrouillage` |
+| POST | `/api/v2/auth/extension/echanger-code` | — (code OAuth à usage unique) | `deverrouillage` |
+| POST | `/api/v2/vault/unlock` | `vault:unlock` | `pret` : jeton `read:services` et `cles` |
+| GET | `/api/v2/vault` | `read:services` | `coffres`, `elements` (v1 et v2), `partages_elements` |
+
+L'API v1 reste en service pour l'extension 1.x jusqu'à l'étape 5.
+
 ## Déverrouillage et verrouillage automatique
 
-1. La session serveur s'ouvre par mot de passe du compte, OAuth ou passkey, puis MFA. Aucune clé n'est jamais placée en session.
-2. La page du coffre demande le master password. Le navigateur télécharge `cles_user`, dérive MK, vérifie le vérificateur, déchiffre la KEK et la clé privée.
+1. La session s'ouvre par mot de passe du compte, OAuth ou passkey, puis MFA. Aucune clé n'est jamais placée en session.
+2. Le client reçoit le sel et les paramètres, dérive MK, envoie la preuve, puis reçoit les clés chiffrées du compte. Il vérifie le vérificateur et déchiffre la KEK et la clé privée.
 3. KEK et clé privée sont importées comme `CryptoKey` **non exportables** et rangées dans IndexedDB avec une échéance de 15 minutes, prolongée à chaque activité. Elles survivent à un changement de page, jamais à l'échéance, au bouton « Verrouiller » ou à la déconnexion.
 4. Chaque page déchiffre ses données à la volée. Rien de déchiffré n'est stocké.
 
@@ -88,7 +112,7 @@ Au changement de master password, le client génère aussi une nouvelle KEK et r
 | Étape | Contenu | Déployable seule |
 | --- | --- | --- |
 | 1. Fondations | Conception, bibliothèque crypto client testée, colonnes v2, secret TOTP sous `APP_KEY` | Oui, invisible pour les utilisateurs |
-| 2. Extension 2.0 | Lit les éléments v1 et v2 et les partages par élément | Oui, à publier avant l'étape 3 |
+| 2. API v2 et extension 2.0 | Connexion par paliers avec preuve du master password ; l'extension lit les éléments v1 et v2 et les partages par élément | Oui : déployer le serveur, puis publier l'extension, avant l'étape 3 |
 | 3. Bascule | Connexion sans master password, déverrouillage local, lecture et écriture chiffrées dans le navigateur, migration v1 → v2 au premier déverrouillage | Oui, après publication de l'extension 2.0 |
 | 4. Partage | Partage par élément, Famille avec rotation, migration des anciens partages | Oui |
 | 5. Nettoyage | Suppression du code crypto serveur, page d'accueil, documentation, nouvel audit | Oui |
@@ -96,5 +120,6 @@ Au changement de master password, le client génère aussi une nouvelle KEK et r
 ## Limites assumées
 
 - Un serveur compromis pourrait servir un JavaScript modifié qui vole le master password à la saisie. C'est la limite de tout gestionnaire web (Bitwarden, 1Password web) ; l'extension, dont le code est figé par le Chrome Web Store, n'y est pas exposée. Atténuations : CSP stricte, intégrité des scripts, audit externe.
+- Les comptes TOTP dont le secret n'a pas été converti à l'étape 1 (aucune connexion TOTP depuis) ne peuvent pas valider ce code par l'API : ils utilisent un code de récupération ou se connectent une fois sur le site.
 - Les favicons révéleraient les domaines au serveur au moment de l'affichage : le coffre affiche des initiales et des icônes de type à la place.
 - La recherche dans un partage par adresse courriel indique si un compte existe, car il faut sa clé publique pour chiffrer.

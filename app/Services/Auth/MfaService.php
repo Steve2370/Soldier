@@ -50,9 +50,11 @@ class MfaService
     }
 
     /**
+     * @param  string|null  $type  'email' ou 'totp' ; à défaut, le type du défi en session (web).
+     *
      * @throws \SodiumException
      */
-    public function verifierCode(User $user, string $codeSaisi): bool
+    public function verifierCode(User $user, string $codeSaisi, ?string $type = null): bool
     {
         $limite = 'mfa-verification:'.$user->id;
         if (RateLimiter::tooManyAttempts($limite, self::MAX_TENTATIVES)) {
@@ -70,7 +72,7 @@ class MfaService
             return $valide;
         }
 
-        $type = SessionHelper::typeMfaPending() ?? 'email';
+        $type ??= SessionHelper::typeMfaPending() ?? 'email';
         $mfa = $user->mfa()->where('type', $type)->where('actif', true)->first();
 
         if (! $mfa) {
