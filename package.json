@@ -21,7 +21,7 @@
         "@types/alpinejs": "^3.13.11",
         "@types/qrcode": "^1.5.5",
         "concurrently": "^9.0.1",
-        "esbuild": "^0.25.12",
+        "esbuild": "^0.28.2",
         "fake-indexeddb": "^6.2.9",
         "laravel-vite-plugin": "^3.0.0",
         "tsx": "^4.23.15",
