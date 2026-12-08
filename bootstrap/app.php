@@ -56,6 +56,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'mot_de_passe', 'passphrase_ssh', 'cle_privee', 'totp_secret', 'code',
             'numero', 'cvv', 'code_pin', 'contenu', 'notes', 'champs_personnels',
         ]);
+        // L'API (extension) et les appels fetch reçoivent toujours du JSON, jamais
+        // les pages d'erreur HTML de resources/views/errors.
+        $exceptions->shouldRenderJsonWhen(
+            fn ($request) => $request->is('api/*') || $request->expectsJson()
+        );
         $exceptions->render(function (HttpException $e, $request) {
             if ($e->getStatusCode() === 403 && ! $request->expectsJson()
                 && ! $request->is('api/*', 'stripe/webhook')) {

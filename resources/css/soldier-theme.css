@@ -577,3 +577,33 @@ label {
 @media (max-width: 480px) {
     .navbar .btn-nav-connexion, .navbar .btn-nav-inscription { padding-left: 10px; padding-right: 10px; font-size: 0.68rem; }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Pages d'erreur (404, 500) — sans JavaScript ni style en ligne               */
+/* -------------------------------------------------------------------------- */
+.s-error { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-base); }
+.s-error .s-backdrop { z-index: 0; }
+.s-error-bar { position: relative; z-index: 2; display: flex; align-items: center; height: 66px; padding: 0 32px; border-bottom: 1px solid rgba(79, 195, 247, .18); background: rgba(2, 5, 10, .72); }
+.s-error-main { position: relative; z-index: 2; flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 16px 96px; }
+.s-error-inner { max-width: 640px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; animation: s-boot .5s ease-out both; }
+.s-error-inner > .s-emblem { margin: 26px 0 18px; }
+.s-error-code { font-size: clamp(4.5rem, 16vw, 8.5rem); line-height: 1; letter-spacing: .06em; animation: s-flicker 6s infinite; }
+.s-error-title { font-size: clamp(1.5rem, 4vw, 2.2rem); font-weight: 400; line-height: 1.2; color: var(--text-primary); }
+.s-error-text { max-width: 520px; color: var(--text-secondary); font-size: .98rem; line-height: 1.75; }
+.s-error-path { max-width: 100%; padding: 8px 14px; border-radius: 8px; border: 1px solid #22364a; background: rgba(8, 16, 26, .8); font-family: var(--font-mono); font-size: .78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.s-error-path span { color: var(--warning); }
+.s-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+.s-error-actions a { padding: 0 26px; min-height: 48px; }
+.s-error-foot { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+
+/* Variante « incident serveur » : l'emblème et le code passent au rouge */
+.s-neon-danger { color: #ff8a92; text-shadow: 0 0 10px rgba(255, 90, 100, .8), 0 0 32px rgba(255, 90, 100, .35), 0 0 70px rgba(255, 90, 100, .18); }
+.s-emblem-danger > img { box-shadow: 0 0 60px rgba(255, 90, 100, .5); filter: saturate(.6) hue-rotate(150deg); }
+.s-emblem-danger .s-ring, .s-emblem-danger .s-ring-c, .s-emblem-danger .s-pulse { border-color: rgba(255, 90, 100, .55); }
+.s-emblem-danger .s-ring-b { border-color: rgba(255, 90, 100, .3); border-top-color: var(--danger); border-right-color: transparent; }
+.s-emblem-danger .s-radar { background: conic-gradient(from 0deg, rgba(255, 90, 100, .45), rgba(255, 90, 100, 0) 70deg, transparent 360deg); }
+
+@media (max-width: 480px) {
+    .s-error-bar { padding: 0 16px; }
+    .s-error-actions a { width: 100%; }
+}
