@@ -1,31 +1,30 @@
 /**
- * Icônes des sites, DÉSACTIVÉES par défaut.
+ * Icônes des sites, ACTIVÉES par défaut (comme Bitwarden), désactivables.
  *
- * Afficher l'icône d'un service oblige à demander son domaine à quelqu'un : au
- * proxy du site (/favicon), qui ne le stocke pas, mais l'apprendrait au moment
- * de la requête. Les URL étant chiffrées, c'est une fuite de métadonnées : chacun
- * choisit dans ses paramètres (réglage propre à ce navigateur).
+ * Afficher l'icône d'un service oblige à demander son domaine au proxy du site
+ * (/favicon) : il ne le conserve pas, mais l'apprend au moment de la requête.
+ * Les URL étant chiffrées, c'est une fuite de métadonnées assumée par défaut ;
+ * chacun peut la couper dans ses paramètres (réglage propre à ce navigateur).
  */
 const KEY = 'soldier.favicons'
 
 export function faviconsEnabled(): boolean {
     try {
-        return localStorage.getItem(KEY) === '1'
+        return localStorage.getItem(KEY) !== '0'
     } catch {
-        return false
+        return true
     }
 }
 
 export function setFaviconsEnabled(enabled: boolean): void {
     try {
-        if (enabled) localStorage.setItem(KEY, '1')
-        else localStorage.removeItem(KEY)
+        if (enabled) localStorage.removeItem(KEY)
+        else localStorage.setItem(KEY, '0')
     } catch {
-        // Stockage indisponible : le réglage reste désactivé.
+        // Stockage indisponible : le réglage par défaut (activé) s'applique.
     }
 }
 
-/** URL de l'icône par le proxy, à partir de l'URL du service uniquement (jamais du nom). */
 export function faviconFor(url: string | null | undefined): string {
     if (!url || !faviconsEnabled()) return ''
     try {

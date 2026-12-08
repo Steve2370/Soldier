@@ -96,7 +96,7 @@
                 <div class="service-card">
                     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
                         <div class="favicon-wrapper">
-                            <img x-show="icone(item)" :src="icone(item)" alt="" style="width: 26px; height: 26px; object-fit: contain;" x-on:error="$el.remove()">
+                            <img x-show="icone(item)" :src="icone(item)" alt="" style="width: 26px; height: 26px; object-fit: contain;" x-on:error="echecIcone(item)">
                             <div class="favicon-fallback" x-show="!icone(item)">
                                 <template x-if="item.type === 'login'"><span x-text="initiale(item)"></span></template>
                                 @foreach($typeIcons as $type => $svg)

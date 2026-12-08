@@ -319,7 +319,7 @@
                 <span>
                     <span style="display: block; font-size: 0.9rem; color: var(--text-primary);">Afficher les icônes des sites</span>
                     <span style="display: block; font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin-top: 4px;">
-                        Vos URL sont chiffrées. Afficher une icône oblige ce navigateur à demander le domaine au serveur, qui l'apprend alors (sans le conserver). Désactivé par défaut ; réglage propre à ce navigateur.
+                        Vos URL sont chiffrées. Afficher une icône oblige ce navigateur à demander le domaine au serveur, qui l'apprend alors (sans le conserver). Décochez pour ne rien lui révéler ; réglage propre à ce navigateur.
                     </span>
                 </span>
             </label>

@@ -49,6 +49,7 @@ export function dashboard() {
         alerte: false,
         items: [] as VaultItem[],
         stats: computeStats([]),
+        iconesEnEchec: {} as Record<number, boolean>,
 
         async init(): Promise<void> {
             try {
@@ -85,7 +86,12 @@ export function dashboard() {
         },
 
         icone(item: VaultItem): string {
-            return faviconFor(item.content?.url)
+            return this.iconesEnEchec[item.id] ? '' : faviconFor(item.content?.url)
+        },
+
+        /** Icône introuvable (réponse vide du proxy) : on revient à l'initiale. */
+        echecIcone(item: VaultItem): void {
+            this.iconesEnEchec = { ...this.iconesEnEchec, [item.id]: true }
         },
 
         initiale(item: VaultItem): string {
