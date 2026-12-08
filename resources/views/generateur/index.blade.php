@@ -44,14 +44,14 @@
                 <div style="display: flex; gap: 4px; margin-bottom: 10px;">
                     <template x-for="i in 5" :key="i">
                         <div style="flex: 1; height: 6px; border-radius: 3px; transition: background 0.4s ease, box-shadow 0.4s ease;"
-                             :style="i <= forceSegments ? 'background: ' + forceColor + '; box-shadow: 0 0 12px ' + forceColor : 'background: #12202e'">
+                             :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 12px ' + forceColor } : { background: '#12202e', boxShadow: 'none' }">
                         </div>
                     </template>
                 </div>
                 <div class="s-mono" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; font-size: 0.8rem;">
-                    <span :style="'color: ' + forceColor" x-text="forceLabel"></span>
+                    <span :style="{ color: forceColor }" x-text="forceLabel"></span>
                     <span style="color: var(--text-muted);">
-                        <span style="font-size: 1rem;" :style="'color: ' + forceColor" x-text="entropie"></span> bits d'entropie
+                        <span style="font-size: 1rem;" :style="{ color: forceColor }" x-text="entropie"></span> bits d'entropie
                     </span>
                 </div>
             </div>

@@ -45,7 +45,7 @@
                             </template>
                         </select>
 
-                        <div x-show="coffreId" style="margin-top:10px; background:var(--bg-elevated); border:1px solid rgba(79,195,247,0.2); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+                        <div class="flex" x-show="coffreId" style="margin-top:10px; background:var(--bg-elevated); border:1px solid rgba(79,195,247,0.2); border-radius:10px; padding:10px; flex-direction:column; gap:6px;">
                             <div style="font-size:0.72rem; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:2px;">Éléments à partager</div>
                             <p x-show="chargement" class="s-mono" style="font-size:0.75rem; color:var(--neon-soft);">Déchiffrement…</p>
                             <template x-for="el in elementsDu(Number(coffreId))" :key="el.id">
@@ -80,7 +80,7 @@
                             <input type="email" id="email" class="input" x-model="email" placeholder="destinataire@soldier.com">
                         </div>
                         @if($canShareFamily)
-                            <div x-show="modePartage === '1'" style="display:flex; flex-direction:column; gap:6px;">
+                            <div class="flex" x-show="modePartage === '1'" style="flex-direction:column; gap:6px;">
                                 @foreach($familyGroup->members->where('role','member') as $membre)
                                             <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--bg-card); border-radius:8px;">
                                                 <div style="width:32px; height:32px; border-radius:50%; background:var(--accent); display:flex; align-items:center; justify-content:center; font-size:0.8rem;  color:#fff; overflow:hidden; flex-shrink:0;">

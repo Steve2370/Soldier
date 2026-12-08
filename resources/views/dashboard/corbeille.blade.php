@@ -28,7 +28,7 @@
                                 <p class="s-mono" style="color: var(--text-muted); font-size: 0.72rem; margin-top: 6px;" x-text="'Supprimé ' + depuis(item)"></p>
                             </div>
                             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                                <span class="s-mono" style="font-size: 0.8rem;" :style="'color:' + couleur(item)" x-text="jours(item) + ' j'"></span>
+                                <span class="s-mono" style="font-size: 0.8rem;" :style="{ color: couleur(item) }" x-text="jours(item) + ' j'"></span>
                                 <span class="s-purge-bar" aria-hidden="true"><span :style="'width:' + Math.round(jours(item) / 30 * 100) + '%; background:' + couleur(item) + '; box-shadow: 0 0 8px ' + couleur(item)"></span></span>
                             </div>
                             <button type="button" class="btn-secondary s-restore-btn" @click="restaurer(item)">
@@ -40,7 +40,7 @@
                 </div>
             </div>
 
-            <div x-show="!chargement && elements.length === 0" x-cloak class="card" style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 60px 24px; text-align: center;">
+            <div x-show="!chargement && elements.length === 0" x-cloak class="card flex" style="flex-direction: column; align-items: center; gap: 18px; padding: 60px 24px; text-align: center;">
                 <div class="s-trash-radar" aria-hidden="true">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--neon)" stroke-width="1.8" stroke-linecap="round" style="position: relative;"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg>
                 </div>

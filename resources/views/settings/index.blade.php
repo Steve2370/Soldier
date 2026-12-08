@@ -343,7 +343,7 @@
                                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                             @endif
                         </div>
-                        <div x-show="uploading" style="position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center;">
+                        <div class="flex" x-show="uploading" style="position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center;">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="animation: s-spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
                         </div>
                     </div>

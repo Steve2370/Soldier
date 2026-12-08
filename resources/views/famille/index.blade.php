@@ -12,16 +12,14 @@
             @endif
         </div>
 
-        <div role="tablist" style="display:flex; gap:4px; padding:4px; border-radius:10px; background:rgba(4,10,16,.9); border:1px solid var(--border); margin-bottom:24px; width:fit-content; max-width:100%;">
+        <div role="tablist" style="display:flex; flex-wrap:wrap; gap:6px; padding:5px; border-radius:10px; background:rgba(4,10,16,.9); border:1px solid var(--border); margin-bottom:24px; width:fit-content; max-width:100%;">
             <button @click="onglet='groupe'"
-                    :style="onglet==='groupe' ? 'background:rgba(79,195,247,.25); color:#fff; box-shadow:0 0 18px rgba(79,195,247,.3), inset 0 0 0 1px rgba(79,195,247,.5);' : 'color:var(--text-secondary);'"
-                    style="background:none; border:none; min-height:42px; padding:0 18px; border-radius:7px; font-size:0.78rem; cursor:pointer; font-family:var(--font-display); display:flex; align-items:center; gap:8px; transition:all .25s;">
+                    role="tab" class="s-tab" :class="onglet==='groupe' && 's-tab-active'" :aria-selected="onglet==='groupe'">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 Groupe
             </button>
             <button @click="onglet='coffre'"
-                    :style="onglet==='coffre' ? 'background:rgba(79,195,247,.25); color:#fff; box-shadow:0 0 18px rgba(79,195,247,.3), inset 0 0 0 1px rgba(79,195,247,.5);' : 'color:var(--text-secondary);'"
-                    style="background:none; border:none; min-height:42px; padding:0 18px; border-radius:7px; font-size:0.78rem; cursor:pointer; font-family:var(--font-display); display:flex; align-items:center; gap:8px; transition:all .25s;">
+                    role="tab" class="s-tab" :class="onglet==='coffre' && 's-tab-active'" :aria-selected="onglet==='coffre'">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 Coffre famille
                 @if(auth()->user()->hasFamilyPlan())

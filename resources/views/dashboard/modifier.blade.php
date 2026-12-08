@@ -25,7 +25,7 @@
                 <div style="background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px;">
                     <div style="width: 46px; height: 46px; border-radius: 12px; background: #0e1a27; border: 1px solid rgba(79,195,247,0.4); box-shadow: 0 0 18px rgba(79,195,247,.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; color: var(--accent-bright);">
                         <img x-show="faviconUrl" :src="faviconUrl" style="width: 28px; height: 28px; object-fit: contain;" x-on:error="faviconUrl = ''">
-                        <div x-show="!faviconUrl" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                        <div class="flex" x-show="!faviconUrl" style="width: 100%; height: 100%; align-items: center; justify-content: center;">
                             @php
                                 $svgType = [
                                     'login' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
@@ -104,12 +104,12 @@
                         <div x-show="motDePasse.length > 0" style="margin-top: 8px;" x-transition>
                             <div style="display: flex; gap: 3px; height: 4px; margin-bottom: 5px;">
                                 <template x-for="i in 5" :key="i">
-                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? 'background: ' + forceColor + '; box-shadow: 0 0 10px ' + forceColor : 'background: #16283a'"></div>
+                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }"></div>
                                 </template>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.72rem;">
-                                <span style="color: var(--text-muted);">Entropie : <span :style="'color:' + forceColor" x-text="entropie + ' bits'"></span></span>
-                                <span :style="'color:' + forceColor + '; font-weight: 700;'" x-text="forceLabel"></span>
+                                <span style="color: var(--text-muted);">Entropie : <span :style="{ color: forceColor }" x-text="entropie + ' bits'"></span></span>
+                                <span :style="{ color: forceColor, fontWeight: 700 }" x-text="forceLabel"></span>
                             </div>
                         </div>
                         <p x-show="motDePasse.length === 0" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 6px;">Laisser vide pour conserver l'actuel</p>

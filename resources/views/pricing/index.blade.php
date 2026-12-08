@@ -139,7 +139,7 @@
             <div x-data="{ open: false }" class="pricing-faq" :class="open ? 'is-open' : ''">
                 <button type="button" @click="open = !open" :aria-expanded="open.toString()">
                     <span>{{ $faq['Q'] }}</span>
-                    <svg :style="open ? 'transform:rotate(45deg)' : ''" style="flex-shrink: 0; transition: transform 0.25s;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-bright)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <svg :style="{ transform: open ? 'rotate(45deg)' : 'none' }" style="flex-shrink: 0; transition: transform 0.25s;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-bright)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 </button>
                 <div x-show="open" x-transition style="padding-top: 12px;">
                     <p>{{ $faq['R'] }}</p>

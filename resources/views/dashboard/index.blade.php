@@ -15,8 +15,8 @@
 
     <div x-data="dashboard()">
 
-        <div x-show="alerte" x-cloak x-transition role="alert"
-             style="margin-bottom: 20px; background: rgba(255,90,100,0.08); border: 1px solid rgba(255,90,100,0.4); border-radius: 12px; padding: 14px 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgba(255,90,100,.12);">
+        <div x-show="alerte" x-cloak x-transition role="alert" class="flex"
+             style="margin-bottom: 20px; background: rgba(255,90,100,0.08); border: 1px solid rgba(255,90,100,0.4); border-radius: 12px; padding: 14px 18px; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgba(255,90,100,.12);">
             <svg style="flex-shrink:0; margin-top:2px;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff5a64" stroke-width="2.5">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
@@ -58,7 +58,7 @@
                     </svg>
                     <div>
                         <p class="s-tag" style="color: var(--text-muted);">Score de sécurité</p>
-                        <p style="font-size: 1.9rem; margin-top: 6px;"><span :class="stats.score >= 80 ? 's-neon' : ''" :style="stats.score < 80 ? 'color:' + (stats.score >= 50 ? '#f5c870' : '#ff9aa0') : ''" x-text="stats.score"></span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
+                        <p style="font-size: 1.9rem; margin-top: 6px;"><span :class="stats.score >= 80 ? 's-neon' : ''" :style="{ color: stats.score >= 80 ? '' : (stats.score >= 50 ? '#f5c870' : '#ff9aa0') }" x-text="stats.score"></span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
                     </div>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
@@ -68,18 +68,18 @@
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Mots de passe faibles</p>
-                    <p style="font-size: 1.9rem;" :style="stats.faibles > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);'" x-text="stats.faibles"></p>
+                    <p style="font-size: 1.9rem;" :style="stats.faibles > 0 ? { color: '#f5c870', textShadow: '0 0 18px rgba(242,181,68,.5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.faibles"></p>
                     <p style="font-size: 0.72rem; color: var(--text-muted);">Moins de 12 caractères ou peu variés</p>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Réutilisés</p>
-                    <p style="font-size: 1.9rem;" :style="stats.reutilises > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);'" x-text="stats.reutilises"></p>
+                    <p style="font-size: 1.9rem;" :style="stats.reutilises > 0 ? { color: '#f5c870', textShadow: '0 0 18px rgba(242,181,68,.5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.reutilises"></p>
                     <a href="{{ route('generateur') }}" style="font-size: 0.72rem; text-decoration: none;">Générer des remplaçants →</a>
                 </div>
             </div>
         </template>
 
-        <div x-show="!chargement" style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; align-items: center;">
+        <div class="flex" x-show="!chargement" style="flex-wrap: wrap; gap: 12px; margin-bottom: 24px; align-items: center;">
             <div style="position: relative; flex: 1 1 280px; max-width: 460px;">
                 <svg style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" class="input" placeholder="Rechercher dans le coffre..." aria-label="Rechercher dans le coffre" x-model="recherche" style="padding-left: 42px; min-height: 46px;">
@@ -91,7 +91,7 @@
             </div>
         </div>
 
-        <div x-show="!chargement && stats.total > 0" class="s-stagger" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;">
+        <div x-show="!chargement && stats.total > 0" class="s-stagger grid" style="grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;">
             <template x-for="item in visibles" :key="item.id">
                 <div class="service-card">
                     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
@@ -145,7 +145,7 @@
             </template>
         </div>
 
-        <div x-show="!chargement && stats.total === 0" x-cloak class="card s-hud" style="text-align: center; padding: 72px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px;">
+        <div x-show="!chargement && stats.total === 0" x-cloak class="card s-hud flex" style="text-align: center; padding: 72px 20px; flex-direction: column; align-items: center; gap: 18px;">
             <x-soldier.emblem :size="120" />
             <h2 style="font-size: 1.3rem; font-weight: 400; color: var(--text-primary); margin-top: 10px;">Coffre vide</h2>
             <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 340px; line-height: 1.6;">

@@ -147,12 +147,12 @@
                         <div x-show="motDePasse.length > 0" style="margin-top: 8px;" x-transition>
                             <div style="display: flex; gap: 3px; height: 4px; margin-bottom: 5px;">
                                 <template x-for="i in 5" :key="i">
-                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? 'background: ' + forceColor + '; box-shadow: 0 0 10px ' + forceColor : 'background: #16283a'"></div>
+                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }"></div>
                                 </template>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.72rem;">
-                                <span style="color: var(--text-muted);">Entropie : <span :style="'color:' + forceColor" x-text="entropie + ' bits'"></span></span>
-                                <span :style="'color:' + forceColor + '; font-weight: 700;'" x-text="forceLabel"></span>
+                                <span style="color: var(--text-muted);">Entropie : <span :style="{ color: forceColor }" x-text="entropie + ' bits'"></span></span>
+                                <span :style="{ color: forceColor, fontWeight: 700 }" x-text="forceLabel"></span>
                             </div>
                         </div>
                     </div>

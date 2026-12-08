@@ -55,12 +55,12 @@
                         <div x-show="nouveau && password.length > 0" x-cloak style="margin-top: 12px;">
                             <div style="display: flex; gap: 4px; height: 5px; margin-bottom: 8px;">
                                 <template x-for="i in 5" :key="i">
-                                    <div style="flex: 1; border-radius: 3px;" :style="i <= forceSegments ? 'background: ' + forceColor : 'background: #16283a'"></div>
+                                    <div style="flex: 1; border-radius: 3px;" :style="{ background: i <= forceSegments ? forceColor : '#16283a' }"></div>
                                 </template>
                             </div>
                             <div class="s-mono" style="display: flex; justify-content: space-between; font-size: 0.72rem;">
-                                <span style="color: var(--text-muted);">Entropie : <span :style="'color:' + forceColor" x-text="entropie + ' bits'"></span></span>
-                                <span :style="'color:' + forceColor" x-text="forceLabel"></span>
+                                <span style="color: var(--text-muted);">Entropie : <span :style="{ color: forceColor }" x-text="entropie + ' bits'"></span></span>
+                                <span :style="{ color: forceColor }" x-text="forceLabel"></span>
                             </div>
                         </div>
 

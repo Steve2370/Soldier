@@ -34,13 +34,13 @@
             <div style="display: flex; align-items: center; gap: 20px; min-width: 0;">
                 <div class="s-big-tile">
                     <img x-show="icone" :src="icone" alt="" style="width: 38px; height: 38px; object-fit: contain;" x-on:error="icone = ''">
-                    <div x-show="!icone" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">{!! $svgFallback !!}</div>
+                    <div class="flex" x-show="!icone" style="width:100%; height:100%; align-items:center; justify-content:center;">{!! $svgFallback !!}</div>
                 </div>
                 <div style="min-width: 0;">
                     <h1 style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="contenu?.label"></h1>
                     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;">
-                        <a x-show="lienUrl" :href="lienUrl" target="_blank" rel="noopener noreferrer" class="s-mono"
-                           style="font-size: 0.8rem; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+                        <a x-show="lienUrl" :href="lienUrl" target="_blank" rel="noopener noreferrer" class="s-mono inline-flex"
+                           style="font-size: 0.8rem; text-decoration: none; align-items: center; gap: 5px;">
                             <span x-text="hote"></span>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                         </a>

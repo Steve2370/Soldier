@@ -104,13 +104,13 @@
                             <div style="display: flex; gap: 4px; height: 5px; margin-bottom: 8px;">
                                 <template x-for="i in 5" :key="i">
                                     <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;"
-                                         :style="i <= forceSegments ? 'background: ' + forceColor + '; box-shadow: 0 0 10px ' + forceColor : 'background: #16283a'">
+                                         :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }">
                                     </div>
                                 </template>
                             </div>
                             <div class="s-mono" style="display: flex; justify-content: space-between; font-size: 0.72rem;">
-                                <span style="color: var(--text-muted);">Entropie : <span :style="'color:' + forceColor" x-text="entropie + ' bits'"></span></span>
-                                <span :style="'color:' + forceColor" x-text="forceLabel"></span>
+                                <span style="color: var(--text-muted);">Entropie : <span :style="{ color: forceColor }" x-text="entropie + ' bits'"></span></span>
+                                <span :style="{ color: forceColor }" x-text="forceLabel"></span>
                             </div>
                             <p x-show="conseil" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;" x-text="conseil"></p>
                         </div>
