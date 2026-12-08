@@ -1,36 +1,68 @@
 import { showToast } from '../toast'
 import { randomPassword } from '../security/random'
 import { copySecret } from '../security/clipboard'
+import { Vault, type VaultItem } from '../vault/store'
+import { faviconFor } from '../vault/favicon'
+import { flashToast } from '../vault/flash'
+import { HttpError } from '../vault/http'
+import { buildContent, fieldValue, formInput, PayloadError } from '../vault/payload'
 
-interface ModifierState {
-    label: string
-    url: string
-    motDePasse: string
-    showMdp: boolean
-    faviconUrl: string
-    entropie: number
-    forceSegments: number
-    forceLabel: string
-    forceColor: string
-    labelInitiale: string
-    urlAffichee: string
-    mettreAJourFavicon(): void
-    genererMdp(): void
-    calculerForce(): void
-    copier(texte: string): Promise<void>
-}
+export function modifierService(id: number, type: string) {
+    let vault: Vault | null = null
+    let item: VaultItem | undefined
 
-export function modifierService(initialLabel: string, initialUrl: string, initialFavicon: string): ModifierState {
     return {
-        label: initialLabel,
-        url: initialUrl,
+        chargement: true,
+        busy: false,
+        erreur: '' as string,
+        label: '',
+        url: '',
         motDePasse: '',
         showMdp: false,
-        faviconUrl: initialFavicon,
+        faviconUrl: '',
         entropie: 0,
         forceSegments: 0,
         forceLabel: '',
         forceColor: 'rgba(33,126,170,0.4)',
+
+        async init(): Promise<void> {
+            vault = await Vault.open({ migrate: false })
+            item = vault.find(id)
+            const content = item?.content
+            if (!content) {
+                this.erreur = 'Cet élément n’a pas pu être déchiffré.'
+                this.chargement = false
+                return
+            }
+            this.label = content.label
+            this.url = content.url ?? ''
+            this.mettreAJourFavicon()
+            this.chargement = false
+            // Les champs sans x-model sont remplis directement (jamais rendus par le serveur).
+            const form = (this as unknown as { $refs: Record<string, HTMLFormElement> }).$refs.formulaire
+            form?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(field => {
+                if (['label', 'url', 'type', 'mot_de_passe'].includes(field.name)) return
+                field.value = fieldValue(type, content, field.name)
+            })
+        },
+
+        async enregistrer(event: Event): Promise<void> {
+            if (this.busy || !vault || !item?.content) return
+            const form = event.target as HTMLFormElement
+            this.erreur = ''
+            try {
+                const content = buildContent(type, formInput(form), item.content)
+                this.busy = true
+                await vault.update(item, content)
+                flashToast('success', 'Service mis à jour', `« ${content.label} » a été rechiffré.`)
+                window.location.assign(`/services/${id}`)
+            } catch (error) {
+                this.busy = false
+                this.erreur = error instanceof PayloadError ? error.message
+                    : error instanceof HttpError ? error.firstMessage('Enregistrement impossible. Réessayez.')
+                    : 'Chiffrement impossible dans ce navigateur.'
+            }
+        },
 
         get labelInitiale(): string {
             return this.label ? this.label.charAt(0).toUpperCase() : '?'
@@ -42,22 +74,7 @@ export function modifierService(initialLabel: string, initialUrl: string, initia
         },
 
         mettreAJourFavicon(): void {
-            // Passe par notre propre proxy (/favicon) plutôt que d'appeler Google
-            // directement depuis le navigateur : sinon, chaque frappe révélerait
-            // à Google le domaine en cours de saisie (voir M3 de l'audit sécurité).
-            if (this.url) {
-                try {
-                    const domain = new URL(this.url).hostname
-                    this.faviconUrl = `/favicon?domain=${encodeURIComponent(domain)}`
-                    return
-                } catch {}
-            }
-            if (this.label && this.label.length > 1) {
-                const nom = this.label.toLowerCase().replace(/\s+/g, '')
-                this.faviconUrl = `/favicon?domain=${encodeURIComponent(nom + '.com')}`
-            } else {
-                this.faviconUrl = ''
-            }
+            this.faviconUrl = faviconFor(this.url)
         },
 
         genererMdp(): void {

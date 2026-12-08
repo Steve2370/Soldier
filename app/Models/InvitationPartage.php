@@ -21,17 +21,20 @@ class InvitationPartage extends Model
         'traitee_le',
         'element_ids',
         'family_group_id',
+        'item_keys',
     ];
 
     protected $hidden = [
         'token_hash',
         'data_key_encrypted',
+        'item_keys',
     ];
 
     protected $casts = [
         'expire_le' => 'datetime',
         'traitee_le' => 'datetime',
         'element_ids' => 'array',
+        'item_keys' => 'array',
     ];
 
     public function coffre(): BelongsTo

@@ -115,8 +115,10 @@ describe('Éléments v2', () => {
     it('détecte toute modification du chiffré', async () => {
         const dk = await aliceVaultKey()
         const v2 = await encryptNewElement(expected, dk)
-        const last = v2.payload_encrypted.length - 3
-        const flipped = v2.payload_encrypted.slice(0, last) + (v2.payload_encrypted[last] === 'A' ? 'B' : 'A') + v2.payload_encrypted.slice(last + 1)
+        // Un caractère du milieu porte 6 bits utiles (près de la fin, « == » peut n'en laisser que 2,
+        // et changer un bit de remplissage ne modifie aucun octet : le test devenait aléatoire).
+        const at = v2.payload_encrypted.length - 20
+        const flipped = v2.payload_encrypted.slice(0, at) + (v2.payload_encrypted[at] === 'A' ? 'B' : 'A') + v2.payload_encrypted.slice(at + 1)
         await assert.rejects(decryptElement({ ...v2, type: 'login', payload_encrypted: flipped }, dk))
     })
 
@@ -213,6 +215,15 @@ describe('KeyStore (IndexedDB)', () => {
         assert.ok(await store.load(5), 'l’activité a prolongé l’échéance')
         now += 61_000
         assert.equal(await store.load(5), null, 'verrouillé après inactivité')
+    })
+
+    it('une prolongation concurrente ne ressuscite pas un coffre verrouillé', async () => {
+        const store = new KeyStore(indexedDB)
+        const account = await unlockAccount(alice, fx.alice.master_password)
+        await store.save(7, account, 60_000)
+        // Le clic sur « Déconnexion » déclenche aussi une prolongation : les deux se croisent.
+        await Promise.all([store.touch(7, 60_000), store.clear(), store.touch(7, 60_000)])
+        assert.equal(await store.load(7), null)
     })
 
     it('refuse de conserver une clé exportable', async () => {

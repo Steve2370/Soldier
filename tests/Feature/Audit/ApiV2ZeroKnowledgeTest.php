@@ -7,6 +7,7 @@ use App\Models\ElementCoffre;
 use App\Models\PartageElement;
 use App\Services\Auth\ExtensionHandoffService;
 use App\Services\Auth\TotpSecretStore;
+use App\Services\Coffre\CleManagementService;
 use App\Services\Crypto\Argon2CleDerivation;
 use App\Services\Crypto\MasterAuthToken;
 use Illuminate\Support\Facades\Mail;
@@ -54,8 +55,8 @@ class ApiV2ZeroKnowledgeTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         $token = $this->login($user);
         $this->withToken($token)->getJson('/api/v2/vault')->assertForbidden();
-        $this->withToken($token)->getJson('/api/services')->assertForbidden();
-        $this->withToken($token)->getJson('/api/auth/oauth-data')->assertForbidden();
+        $this->withToken($token)->getJson('/api/services')->assertStatus(410);
+        $this->withToken($token)->getJson('/api/auth/oauth-data')->assertStatus(410);
     }
 
     public function test_master_password_is_never_accepted_nor_needed(): void
@@ -161,7 +162,7 @@ class ApiV2ZeroKnowledgeTest extends LegacySchemaAuditTestCase
         [$owner, $ownerKeys] = $this->registeredUser();
         [$recipient] = $this->registeredUser();
         $vault = $owner->coffres()->sole();
-        $key = app(\App\Services\Coffre\CleManagementService::class)->dechiffrerDataKeyCoffre($vault->data_key_encrypted, $ownerKeys['kek']);
+        $key = app(CleManagementService::class)->dechiffrerDataKeyCoffre($vault->data_key_encrypted, $ownerKeys['kek']);
         $v1 = $this->element($vault, $key, ['label' => 'Ancien format']);
         $v2 = ElementCoffre::create([
             'coffre_id' => $vault->id, 'type' => 'login', 'label' => '', 'url' => null,

@@ -10,49 +10,44 @@
             <span class="s-chip s-chip-ok"><span class="s-dot" aria-hidden="true"></span>Purge planifiée</span>
         </div>
 
-        @if($elements->count() > 0)
-            <div class="card" style="padding: 0;">
+        <div x-data="corbeille()">
+            <div x-show="chargement" class="card" style="text-align: center; padding: 40px 20px;">
+                <p class="s-mono" style="font-size: 0.8rem; color: var(--neon-soft);">Déchiffrement dans ce navigateur…</p>
+            </div>
+
+            <div x-show="!chargement && elements.length > 0" x-cloak class="card" style="padding: 0;">
                 <div class="s-mono" style="display: flex; justify-content: space-between; padding: 14px 22px; font-size: 11px; letter-spacing: .14em; color: #6e8aa3;">
                     <span>ÉLÉMENT</span><span>PURGE DANS</span>
                 </div>
                 <div class="s-stagger">
-                    @foreach($elements as $element)
-                        @php
-                            $joursRestants = max(0, 30 - (int) floor($element->deleted_at->diffInDays(now(), true)));
-                            $couleurPurge = $joursRestants <= 3 ? '#ff5a64' : ($joursRestants <= 10 ? '#f2b544' : '#4fc3f7');
-                        @endphp
+                    <template x-for="item in elements" :key="item.id">
                         <div class="s-trash-row">
-                            <span class="s-trash-tile" aria-hidden="true">{{ strtoupper(mb_substr($element->label, 0, 1)) }}</span>
+                            <span class="s-trash-tile" aria-hidden="true" x-text="initiale(item)"></span>
                             <div style="flex: 1 1 200px; min-width: 0;">
-                                <h2 style="font-size: 0.92rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ $element->label }}</h2>
-                                <p class="s-mono" style="color: var(--text-muted); font-size: 0.72rem; margin-top: 6px;">Supprimé {{ $element->deleted_at->diffForHumans() }}</p>
+                                <h2 style="font-size: 0.92rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" x-text="nom(item)"></h2>
+                                <p class="s-mono" style="color: var(--text-muted); font-size: 0.72rem; margin-top: 6px;" x-text="'Supprimé ' + depuis(item)"></p>
                             </div>
                             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                                <span class="s-mono" style="font-size: 0.8rem; color: {{ $couleurPurge }};">{{ $joursRestants }} j</span>
-                                <span class="s-purge-bar" aria-hidden="true"><span style="width: {{ round($joursRestants / 30 * 100) }}%; background: {{ $couleurPurge }}; box-shadow: 0 0 8px {{ $couleurPurge }};"></span></span>
+                                <span class="s-mono" style="font-size: 0.8rem;" :style="'color:' + couleur(item)" x-text="jours(item) + ' j'"></span>
+                                <span class="s-purge-bar" aria-hidden="true"><span :style="'width:' + Math.round(jours(item) / 30 * 100) + '%; background:' + couleur(item) + '; box-shadow: 0 0 8px ' + couleur(item)"></span></span>
                             </div>
-                            <form method="POST" action="{{ route('corbeille.restaurer', $element->id) }}">
-                                @csrf @method('PATCH')
-                                <button type="submit" class="btn-secondary s-restore-btn">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
-                                    Restaurer
-                                </button>
-                            </form>
+                            <button type="button" class="btn-secondary s-restore-btn" @click="restaurer(item)">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+                                Restaurer
+                            </button>
                         </div>
-                    @endforeach
+                    </template>
                 </div>
             </div>
-        @else
-            <div class="card" style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 60px 24px; text-align: center;">
+
+            <div x-show="!chargement && elements.length === 0" x-cloak class="card" style="display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 60px 24px; text-align: center;">
                 <div class="s-trash-radar" aria-hidden="true">
                     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--neon)" stroke-width="1.8" stroke-linecap="round" style="position: relative;"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg>
                 </div>
                 <p style="font-size: 1rem;">Votre corbeille est vide.</p>
                 <a href="{{ route('dashboard') }}" style="font-size: 0.8rem; text-decoration: none;">Retour à mes services</a>
             </div>
-        @endif
-
-        <div style="margin-top: 18px;">{{ $elements->links() }}</div>
+        </div>
     </div>
 
     <style>

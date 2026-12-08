@@ -93,11 +93,16 @@ test('generator: digit entropy accounts for excluded ambiguous digits', async ()
     assert.equal(entropy, 60); // 20 independent draws from digits 2..9 = 20 * log2(8).
 });
 
-test('create form: favicon stays on the local proxy and encodes domain', async () => {
+test('create form: favicons are off by default, then use only the local proxy and the URL host', async () => {
     await component('creer', 'creerService');
     assert.equal(await page.evaluate(() => {
+        localStorage.clear(); audit.url = 'https://example.com/account'; audit.mettreAJourFavicon(); return audit.faviconUrl;
+    }), '', 'Les domaines ne doivent pas quitter le navigateur sans l’accord de l’utilisateur');
+    assert.equal(await page.evaluate(async () => {
+        (await import('/resources/js/vault/favicon.ts')).setFaviconsEnabled(true);
         audit.url = 'https://example.com/account'; audit.mettreAJourFavicon(); return audit.faviconUrl;
     }), '/favicon?domain=example.com');
+    assert.equal(await page.evaluate(() => { audit.url = ''; audit.label = 'banque-secrete'; audit.mettreAJourFavicon(); localStorage.clear(); return audit.faviconUrl; }), '');
 });
 
 test('create form: empty label and URL reset favicon', async () => {
@@ -115,24 +120,37 @@ test('create form: generated password is placed into the visible state', async (
 });
 
 test('edit form: password generation updates the submitted input', async () => {
-    await component('modifier', 'modifierService', ['GitHub', 'https://github.com', '']);
+    await component('modifier', 'modifierService', [1, 'login']);
     assert.equal(await page.evaluate(() => {
         document.body.insertAdjacentHTML('beforeend', '<input id="mot_de_passe" type="password">');
         audit.genererMdp(); return document.querySelector('#mot_de_passe').value === audit.motDePasse;
     }), true);
 });
 
+const decryptedItems = () => { audit.items = [
+    { id: 1, type: 'login', favori: false, updatedAt: '2026-01-01', content: { label: 'github', url: 'https://github.com', donnees: {} } },
+    { id: 2, type: 'login', favori: true, updatedAt: '2026-01-02', content: { label: 'Banque', url: null, donnees: {} } },
+]; };
+
 test('dashboard: favorites filter excludes non-favorites', async () => {
     await component('dashboard', 'dashboard');
-    const result = await page.evaluate(() => {
-        audit.filtreActif = 'Favoris'; return [audit.filtrerElement('github', 'github.com', false), audit.filtrerElement('github', 'github.com', true)];
-    });
-    assert.deepEqual(result, [false, true]);
+    const result = await page.evaluate(`(${decryptedItems})(); audit.filtreActif = 'Favoris'; audit.visibles.map(i => i.id)`);
+    assert.deepEqual(result, [2]);
 });
 
 test('dashboard: search finds a matching normalized name or URL', async () => {
     await component('dashboard', 'dashboard');
-    assert.equal(await page.evaluate(() => { audit.recherche = 'GITHUB'; return audit.filtrerElement('github', 'https://github.com', false); }), true);
+    assert.deepEqual(await page.evaluate(`(${decryptedItems})(); audit.recherche = 'GITHUB.COM'; audit.visibles.map(i => i.id)`), [1]);
+});
+
+test('dashboard: security statistics are computed in the browser', async () => {
+    const stats = await page.evaluate(async () => (await import('/resources/js/pages/dashboard.ts')).computeStats([
+        { type: 'login', content: { donnees: { mot_de_passe: 'short' } } },
+        { type: 'login', content: { donnees: { mot_de_passe: 'Reused-Password-2026!' } } },
+        { type: 'login', content: { donnees: { mot_de_passe: 'Reused-Password-2026!' } } },
+        { type: 'note', content: { donnees: { contenu: 'x' } } },
+    ]));
+    assert.deepEqual(stats, { total: 4, types: 2, faibles: 1, reutilises: 2, score: 0 });
 });
 
 test('dashboard: failed favorite request does not report success', async () => {
@@ -141,7 +159,7 @@ test('dashboard: failed favorite request does not report success', async () => {
         window.fetch = async () => new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 });
         const button = document.createElement('button');
         button.innerHTML = '<svg></svg>'; document.body.appendChild(button);
-        await audit.toggleFavori(1, button);
+        await audit.toggleFavori({ id: 1, favori: false });
     });
     assert.equal(await page.locator('.toast-title').last().textContent(), 'Erreur');
 });
@@ -156,25 +174,32 @@ test('toast: user HTML is rendered as text and cannot execute', async () => {
     assert.match(await page.locator('.toast-title').textContent(), /<img/);
 });
 
-test('sharing dialog: recipient name cannot inject HTML', async () => {
-    await component('partage', 'partage', [false, 'lecture']);
-    await page.evaluate(() => {
-        audit.confirmerRevocation({ target: document.createElement('form') }, '<img src=x onerror="window.auditXss=true">');
+test('confirmation dialog: decrypted names cannot inject HTML', async () => {
+    await page.evaluate(async () => {
+        const { confirmDanger } = await import('/resources/js/pages/dialog.ts');
+        window.auditAnswer = confirmDanger('Révoquer', '<img src=x onerror="window.auditXss=true"> perd l’accès');
     });
-    assert.equal(await page.locator('#modal-revocation img').count(), 0);
-    assert.match(await page.locator('.revocation-name').textContent(), /<img/);
+    assert.equal(await page.locator('#modal-confirmation img').count(), 0);
+    assert.match(await page.locator('#modal-confirmation .m-detail').textContent(), /<img/);
+    assert.equal(await page.evaluate(() => window.auditXss), undefined);
 });
 
-test('dashboard deletion dialog: cancel leaves the form unsubmitted', async () => {
-    await component('dashboard', 'dashboard');
-    await page.evaluate(() => {
-        const form = document.createElement('form');
-        form.submit = () => { window.auditSubmitted = true; };
-        audit.confirmerSuppression({ target: form }, 'Audit');
+test('confirmation dialog: cancel resolves to false and closes', async () => {
+    await page.evaluate(async () => {
+        const { confirmDanger } = await import('/resources/js/pages/dialog.ts');
+        window.auditAnswer = confirmDanger('Supprimer', 'Audit');
     });
-    await page.locator('#modal-annuler').click();
-    assert.equal(await page.locator('#modal-suppression').count(), 0);
-    assert.equal(await page.evaluate(() => window.auditSubmitted), undefined);
+    await page.locator('#modal-confirmation .m-annuler').click();
+    assert.equal(await page.locator('#modal-confirmation').count(), 0);
+    assert.equal(await page.evaluate(() => window.auditAnswer), false);
+});
+
+test('service page: only http(s) links are clickable', async () => {
+    const links = await page.evaluate(async () => {
+        const { safeLink } = await import('/resources/js/pages/afficher.ts');
+        return ['https://ok.example/a', 'javascript:alert(1)', 'data:text/html,x', 'ftp://x.example'].map(safeLink);
+    });
+    assert.deepEqual(links, ['https://ok.example/a', '', '', '']);
 });
 
 test('clipboard: delayed clearing preserves newer user content', async () => {

@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+        <meta name="soldier-user" content="{{ auth()->id() }}">
+    @endauth
     <meta name="theme-color" content="#02050a">
     <title>@yield('title', 'Soldier') Password Manager</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])

@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Models\User;
 use App\Services\Auth\UserRegistrationService;
 
 /**
@@ -10,14 +11,21 @@ use App\Services\Auth\UserRegistrationService;
  */
 abstract class LegacySchemaAuditTestCase extends AuditTestCase
 {
-    protected function registeredUser(array $attributes = []): array
+    /**
+     * Compte créé comme par le navigateur : clés générées côté « client », seules
+     * leurs versions chiffrées sont remises au serveur.
+     *
+     * @return array{0: User, 1: array{upload: array, kek: string, private_key: string, public_key: string, data_key: string, auth_token: string}}
+     */
+    protected function registeredUser(array $attributes = [], string $master = self::MASTER): array
     {
-        $result = app(UserRegistrationService::class)->inscrire([
+        $browser = BrowserClient::account($master);
+        $user = app(UserRegistrationService::class)->inscrire([
             'name' => 'Audit User', 'email' => 'audit-'.bin2hex(random_bytes(5)).'@example.test',
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
+            'password' => self::PASSWORD, ...$browser['upload'],
         ]);
-        $result['user']->forceFill(array_merge(['email_verified_at' => now()], $attributes))->save();
+        $user->forceFill(array_merge(['email_verified_at' => now()], $attributes))->save();
 
-        return [$result['user'], $result['cles']];
+        return [$user->fresh(), $browser];
     }
 }

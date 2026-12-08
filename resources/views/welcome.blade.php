@@ -67,8 +67,8 @@
                     'video' => 'zero-knowledge.mp4',
                     'titre' => 'Architecture de chiffrement',
                     'badge' => 'Serveur aveugle',
-                    'desc' => 'Tes informations restent privées. Tout se passe sur ton appareil, pas sur nos serveurs.',
-                    'points' => ['Tes données ne quittent jamais ton appareil en clair', 'Personne ne peut voir tes mots de passe, même pas nous', 'Même en cas de fraude, tes données restent protégées'],
+                    'desc' => 'Tes informations sont chiffrées et déchiffrées sur ton appareil. Nos serveurs ne gardent que du contenu illisible.',
+                    'points' => ['Ton master password ne quitte jamais ton appareil', 'Personne ne peut voir tes mots de passe, même pas nous', 'Même en cas de fuite du serveur, tes données restent illisibles'],
                     'icon' => '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>',
                 ],
                 [

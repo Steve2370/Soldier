@@ -1,9 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureVaultProof;
 use App\Http\Middleware\HasFamilySubscription;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\SecurityHeaders;
-use App\Http\Middleware\VaultUnlocked;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
-            'vault.unlocked' => VaultUnlocked::class,
+            'vault.unlocked' => EnsureVaultProof::class,
             'admin' => IsAdmin::class,
             'famille' => HasFamilySubscription::class,
         ]);
@@ -52,7 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password', 'password_confirmation', 'current_password', 'ancien_mot_de_passe',
             'nouveau_mot_de_passe', 'nouveau_mot_de_passe_confirmation',
             'master_password', 'master_password_confirmation', 'ancien_master_password',
-            'nouveau_master_password', 'nouveau_master_password_confirmation',
+            'nouveau_master_password', 'nouveau_master_password_confirmation', 'auth_token',
             'mot_de_passe', 'passphrase_ssh', 'cle_privee', 'totp_secret', 'code',
             'numero', 'cvv', 'code_pin', 'contenu', 'notes', 'champs_personnels',
         ]);

@@ -1,5 +1,9 @@
 import QRCode from 'qrcode'
 import { showToast } from '../toast'
+import { changeMasterPassword, deriveMasterSecrets, WrongMasterPasswordError, type AccountKeyMaterial, type OwnedVaultKey } from '../zk/account'
+import { HttpError, get, post } from '../vault/http'
+import { currentUserId, saveKeys } from '../vault/session'
+import { faviconsEnabled, setFaviconsEnabled } from '../vault/favicon'
 
 interface SettingsData {
     onglet: string
@@ -80,6 +84,94 @@ export function avatarUpload(initialUrl: string) {
             }
             reader.readAsDataURL(file)
             this.uploading = true
+        },
+    }
+}
+
+// ── Zero-knowledge : preuves et changement de master password dans le navigateur ──
+
+
+/** Jeton prouvant le master password (dérivé ici ; le master password n'est jamais envoyé). */
+async function authTokenFor(masterPassword: string): Promise<string> {
+    const kdf = await post<{ kdf_salt: string; kdf_params: unknown }>('/coffre/kdf')
+    return (await deriveMasterSecrets(kdf.kdf_salt, kdf.kdf_params, masterPassword)).authToken
+}
+
+/** Formulaires sensibles (désactiver le MFA) : le champ master password devient un jeton. */
+export function initProofForms(): void {
+    document.querySelectorAll<HTMLFormElement>('form[data-zk-proof]').forEach(form => {
+        form.addEventListener('submit', async event => {
+            if (form.dataset.zkReady) return
+            event.preventDefault()
+            const field = form.querySelector<HTMLInputElement>('[data-zk-master]')
+            const password = field?.value ?? ''
+            if (!password) return
+            const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+            if (button) button.disabled = true
+            try {
+                const hidden = document.createElement('input')
+                hidden.type = 'hidden'
+                hidden.name = 'auth_token'
+                hidden.value = await authTokenFor(password)
+                form.appendChild(hidden)
+                if (field) field.value = ''
+                form.dataset.zkReady = '1'
+                form.submit()
+            } catch {
+                if (button) button.disabled = false
+                showToast('error', 'Erreur', 'Vérification impossible. Réessayez.')
+            }
+        })
+    })
+
+    document.querySelectorAll<HTMLFormElement>('form[data-zk-change-master]').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault()
+            const value = (sel: string) => form.querySelector<HTMLInputElement>(sel)?.value ?? ''
+            const errorBox = form.querySelector<HTMLElement>('[data-zk-error]')
+            const fail = (message: string) => {
+                if (errorBox) {
+                    errorBox.textContent = message
+                    errorBox.hidden = false
+                }
+            }
+            const ancien = value('[data-zk-old]')
+            const nouveau = value('[data-zk-new]')
+            if (nouveau.length < 10) return fail('Le nouveau master password doit contenir au moins 10 caractères.')
+            if (nouveau !== value('[data-zk-confirm]')) return fail('Les nouveaux master passwords ne correspondent pas.')
+            if (nouveau === ancien) return fail('Le nouveau master password doit être différent de l’ancien.')
+            if (errorBox) errorBox.hidden = true
+            const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+            if (button) button.disabled = true
+            try {
+                const current = await get<{ cles: AccountKeyMaterial; coffres: OwnedVaultKey[] }>('/coffre/cles')
+                const result = await changeMasterPassword(current.cles, ancien, nouveau, current.coffres)
+                const res = await post<{ redirect: string }>(form.action, {
+                    auth_token: result.currentAuthToken,
+                    nouveau_auth_token: result.newAuthToken,
+                    cles: result.keys,
+                    coffres: result.vaults,
+                })
+                const userId = currentUserId()
+                if (userId !== null) await saveKeys(userId, { kek: result.session.kek, privateKey: result.session.privateKey })
+                form.reset()
+                window.location.assign(res.redirect)
+            } catch (error) {
+                if (button) button.disabled = false
+                if (error instanceof WrongMasterPasswordError) fail('L’ancien master password est incorrect.')
+                else if (error instanceof HttpError) fail(error.firstMessage('Changement impossible. Réessayez.'))
+                else fail('Chiffrement impossible dans ce navigateur.')
+            }
+        })
+    })
+}
+
+export function iconesSites() {
+    return {
+        actif: faviconsEnabled(),
+        basculer(): void {
+            setFaviconsEnabled(this.actif)
+            showToast('info', this.actif ? 'Icônes activées' : 'Icônes désactivées', 'Réglage enregistré pour ce navigateur.')
         },
     }
 }

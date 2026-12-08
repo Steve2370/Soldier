@@ -100,7 +100,7 @@ async function continueWithGoogle(app, sameSite) {
     assert.equal((headers.cookie ?? '').includes('soldier_oauth_test='), sameSite === 'Lax', 'Check the actual cookie sent on the cross-site callback');
     const response = await request.response();
     assert.equal(response.status(), 302);
-    assert.equal(new URL(response.headers().location).pathname, sameSite === 'Lax' ? '/oauth/master-password' : '/connexion');
+    assert.equal(new URL(response.headers().location).pathname, sameSite === 'Lax' ? '/deverrouiller' : '/connexion');
     await app.page.waitForURL(url => url.origin === app.origin);
 }
 
@@ -108,16 +108,18 @@ test('new Google account returns cross-site to master-password setup without an 
     const { page, origin } = lax;
     await page.goto(origin + '/inscription');
     await continueWithGoogle(lax, 'Lax');
-    await page.getByRole('heading', { name: 'Créer votre Master Password', exact: true }).waitFor();
-    assert.equal(await page.locator('input[name=email], input[name=password]').count(), 0);
+    await page.getByRole('heading', { name: 'Créer votre master password', exact: true }).waitFor();
+    assert.equal(await page.locator('input[name=email], input[name=password], input[name=master_password]').count(), 0);
     await page.goto(origin + '/dashboard');
-    await page.waitForURL('**/oauth/master-password');
-    const noCsrf = await page.request.post(origin + '/oauth/master-password', { form: { master_password: master, master_password_confirmation: master } });
-    assert.equal(noCsrf.status(), 419, 'OAuth must not bypass CSRF on master-password setup');
-    await page.locator('[name=master_password]').fill(master);
-    await page.locator('[name=master_password_confirmation]').fill(master);
+    await page.waitForURL('**/deverrouiller**');
+    const noCsrf = await page.request.post(origin + '/coffre/initialiser', { data: {}, headers: { Accept: 'application/json' } });
+    assert.equal(noCsrf.status(), 419, 'OAuth must not bypass CSRF on vault creation');
+    await page.locator('#master_password').fill(master);
+    await page.locator('#master_password_confirmation').fill(master);
+    const created = page.waitForRequest(request => request.url().endsWith('/coffre/initialiser'));
     await page.getByRole('button', { name: 'Créer mon coffre', exact: true }).click();
-    await page.waitForURL('**/dashboard');
+    assert.ok(! (await created).postData().includes(master), 'The master password must never leave the browser');
+    await page.waitForURL('**/dashboard', { timeout: 60000 });
     assert.deepEqual(lax.errors, []);
 });
 
@@ -127,15 +129,15 @@ test('returning Google account needs only the existing master password and remai
     await page.waitForURL('**/connexion');
     await continueWithGoogle(lax, 'Lax');
     await page.getByRole('heading', { name: 'Déverrouiller le coffre', exact: true }).waitFor();
-    assert.equal(await page.locator('input[name=email], input[name=password], input[name=master_password_confirmation]').count(), 0);
-    await page.locator('[name=master_password]').fill('Incorrect-Master-Only!');
+    assert.equal(await page.locator('input[name=email], input[name=password], input[name=master_password], #master_password_confirmation:visible').count(), 0);
+    await page.locator('#master_password').fill('Incorrect-Master-Only!');
     await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
     await page.getByText('Master password incorrect.', { exact: true }).waitFor();
     await page.goto(origin + '/dashboard');
-    await page.waitForURL('**/oauth/master-password');
-    await page.locator('[name=master_password]').fill(master);
+    await page.waitForURL('**/deverrouiller**');
+    await page.locator('#master_password').fill(master);
     await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
-    await page.waitForURL('**/dashboard');
+    await page.waitForURL('**/dashboard', { timeout: 60000 });
     assert.deepEqual(lax.errors, []);
 });
 
@@ -151,6 +153,7 @@ test('negative control: legacy Strict cookie reproduces the failed Google return
     await strict.page.locator('[name=email]').fill('google-browser@example.test');
     await strict.page.getByRole('button', { name: 'Continuer →', exact: true }).click();
     await strict.page.waitForURL('**/connexion/password');
-    assert.equal(await strict.page.locator('input[name=password], input[name=master_password]').count(), 2);
+    assert.equal(await strict.page.locator('input[name=password]').count(), 1);
+    assert.equal(await strict.page.locator('input[name=master_password], #master_password').count(), 0, 'Le master password est demandé plus tard, dans le navigateur');
     assert.deepEqual(strict.errors, []);
 });

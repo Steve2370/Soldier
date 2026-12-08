@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\InvalidMasterPasswordException;
-use App\Helpers\SessionHelper;
 use App\Http\Requests\Settings\ChangerMotDePasseRequest;
+use App\Http\Requests\Vault\ClientCryptoRules;
 use App\Mail\MotDePasseChangeMail;
 use App\Mail\TotpActiveMail;
 use App\Mail\TotpDesactiveMail;
 use App\Services\Auth\MfaService;
-use App\Services\Coffre\CleManagementService;
 use App\Services\Auth\TotpSecretStore;
+use App\Services\Crypto\MasterAuthToken;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
+use App\Services\Vault\AccountKeys;
+use App\Services\Vault\VaultSession;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,9 @@ use Random\RandomException;
 class SettingsController extends Controller
 {
     public function __construct(
-        private readonly CleManagementService $cleManagement,
+        private readonly MasterAuthToken $authTokens,
+        private readonly AccountKeys $accounts,
+        private readonly VaultSession $vault,
         private readonly MfaService $mfaService,
         private readonly TotpSecretStore $totpSecrets,
         private readonly Google2FA $totp,
@@ -73,19 +76,11 @@ class SettingsController extends Controller
 
     public function desactiverMfaEmail(Request $request): RedirectResponse
     {
-        $request->validate([
-            'master_password' => ['required', 'string'],
-        ]);
-
         $user = auth()->user();
-        try {
-            $cles = $this->cleManagement->deverouillerCles($user, $request->master_password);
-        } catch (InvalidMasterPasswordException) {
+        if (! $this->prouverMasterPassword($request)) {
             return back()->withErrors(['master_password' => 'Le master mot de passe est incorrect.'])
                 ->with('tab', 'securite');
         }
-        sodium_memzero($cles['kek']);
-        sodium_memzero($cles['cle_privee']);
 
         $user->mfa()->where('type', 'email')->update(['actif' => false]);
         $this->mailDelivery->send($user->email, new TotpDesactiveMail($user));
@@ -163,37 +158,26 @@ class SettingsController extends Controller
             ]);
     }
 
-    /**
-     * @throws \Throwable
-     * @throws \SodiumException
-     */
-    public function changerMotDePasse(ChangerMotDePasseRequest $request): RedirectResponse
+    /** Nouveau master password : nouvelles clés calculées dans le navigateur, ancienne preuve exigée. */
+    public function changerMotDePasse(ChangerMotDePasseRequest $request): JsonResponse
     {
-        $user = auth()->user();
-
-        try {
-            $this->cleManagement->changerMasterPassword(
-                $user,
-                $request->validated('ancien_master_password'),
-                $request->validated('nouveau_master_password'),
-            );
-        } catch (InvalidMasterPasswordException) {
-            return back()
-                ->withErrors(['ancien_master_password' => 'L\'ancien master password est incorrect.'])
-                ->with('tab', 'securite');
+        $user = $request->user();
+        if (! $user->clesUser || ! $this->authTokens->verify($user->clesUser, (string) $request->validated('auth_token'))) {
+            return response()->json(['errors' => ['ancien_master_password' => ['L\'ancien master password est incorrect.']]], 422);
         }
 
-        $cles = $this->cleManagement->deverouillerCles($user, $request->validated('nouveau_master_password'));
-        SessionHelper::deverouiller($cles['kek'], $cles['cle_privee']);
-        sodium_memzero($cles['kek']);
-        sodium_memzero($cles['cle_privee']);
+        $this->accounts->replace($user, $request->validated('cles'), $request->validated('coffres'), (string) $request->validated('nouveau_auth_token'));
+        // Les sessions de l'extension détiennent l'ancienne KEK : elles doivent se rouvrir.
+        $user->tokens()->delete();
+        $this->vault->grant($user);
+        ActivityLogService::log('master_password_change', 'Master password changé (nouvelle KEK)', $user->id);
+        session()->flash('toast', [
+            'type' => 'success',
+            'titre' => 'Master password modifié',
+            'message' => 'Vos clés ont été rechiffrées avec le nouveau master password.',
+        ]);
 
-        return redirect()->route('settings')
-            ->with('toast', [
-                'type' => 'success',
-                'titre' => 'Master password modifié',
-                'message' => 'Votre coffre a été re-chiffré avec le nouveau mot de passe.',
-            ]);
+        return response()->json(['redirect' => route('settings')]);
     }
 
     public function changerMotDePasseCompte(Request $request): RedirectResponse
@@ -247,20 +231,11 @@ class SettingsController extends Controller
 
     public function desactiverTotp(Request $request): RedirectResponse
     {
-        $request->validate([
-            'master_password' => ['required', 'string'],
-        ]);
-
         $user = auth()->user();
-
-        try {
-            $cles = $this->cleManagement->deverouillerCles($user, $request->master_password);
-        } catch (InvalidMasterPasswordException) {
+        if (! $this->prouverMasterPassword($request)) {
             return back()->withErrors(['master_password' => 'Le master mot de passe est incorrect.'])
                 ->with('tab', 'securite');
         }
-        sodium_memzero($cles['kek']);
-        sodium_memzero($cles['cle_privee']);
 
         $user->mfa()->where('type', 'totp')->update(['actif' => false]);
         $this->mailDelivery->send($user->email, new TotpDesactiveMail($user));
@@ -386,6 +361,15 @@ class SettingsController extends Controller
         ActivityLogService::log('sessions_revoquees', 'Toutes les autres sessions révoquées');
 
         return back()->with('toast', ['type' => 'warning', 'titre' => 'Sessions révoquées', 'message' => 'Toutes les autres sessions ont été déconnectées.']);
+    }
+
+    /** Opération sensible : jeton dérivé du master password dans le navigateur (jamais le master password). */
+    private function prouverMasterPassword(Request $request): bool
+    {
+        $request->validate([...ClientCryptoRules::authToken(), 'master_password' => ['prohibited']]);
+        $keys = $request->user()->clesUser;
+
+        return $keys !== null && $this->authTokens->verify($keys, (string) $request->input('auth_token'));
     }
 
     private function detectDevice(string $ua): string

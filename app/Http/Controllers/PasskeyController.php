@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Helpers\SessionHelper;
 use App\Models\Passkey;
+use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\PasskeyService;
+use App\Services\Logs\ActivityLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +26,7 @@ class PasskeyController extends Controller
 {
     public function __construct(
         private readonly PasskeyService $passkeyService,
+        private readonly MfaChallengeService $mfaChallenge,
     ) {}
 
     /**
@@ -152,15 +155,25 @@ class PasskeyController extends Controller
             if (! $user) {
                 return response()->json(['error' => 'Compte indisponible.'], 422);
             }
-            SessionHelper::effacerCles();
-            session()->forget('oauth_new_user');
+            SessionHelper::effacer();
+            session()->forget(['oauth_new_user', 'oauth_login']);
+
+            // Une passkey remplace le mot de passe du compte, pas le second facteur.
+            if ($this->mfaChallenge->required($user)) {
+                if (! $this->mfaChallenge->begin($user, false, 'passkey')) {
+                    return response()->json(['error' => 'Impossible d’envoyer le code MFA. Réessayez plus tard.'], 503);
+                }
+
+                return response()->json(['success' => true, 'redirect' => route('mfa.verify')]);
+            }
+
             Auth::login($user);
             session()->regenerate();
-            session(['oauth_login' => true, 'passkey_login' => true]);
+            ActivityLogService::log('connexion_passkey', 'Connexion par passkey', $user->id);
 
             return response()->json([
                 'success' => true,
-                'redirect' => route('oauth.master-password'),
+                'redirect' => route('coffre.deverrouiller'),
             ]);
         } catch (WebauthnException $e) {
             Log::warning('Échec de vérification WebAuthn à la connexion par passkey', [

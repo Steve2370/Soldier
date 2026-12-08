@@ -11,7 +11,6 @@ use App\Models\InvitationPartage;
 use App\Models\User;
 use App\Services\Auth\ExtensionHandoffService;
 use App\Services\Auth\MfaService;
-use App\Services\Coffre\CleManagementService;
 use App\Services\Coffre\CoffreService;
 use App\Services\Famille\FamilyAccessRevocationService;
 use App\Services\Famille\FamilyMembershipService;
@@ -26,6 +25,7 @@ use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
 
 class RegressionFixesTest extends LegacySchemaAuditTestCase
@@ -73,8 +73,8 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         DB::table('users')->where('id', $user->id)->update(['email' => 'Legacy@Example.test']);
         $this->withSession(['login_email' => 'legacy@example.test'])->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ])->assertRedirect(route('dashboard'));
+            'password' => self::PASSWORD,
+        ])->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticatedAs($user);
     }
 
@@ -82,9 +82,9 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
     {
         $user = $this->user();
         DB::table('users')->where('id', $user->id)->update(['email' => 'Legacy@Example.test']);
-        $this->post('/inscription', ['name' => 'Duplicate', 'email' => 'legacy@example.test',
+        $this->postJson('/inscription', ['name' => 'Duplicate', 'email' => 'legacy@example.test',
             'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-            'master_password' => self::MASTER])->assertSessionHasErrors('email');
+            ...BrowserClient::account(self::MASTER)['upload']])->assertJsonValidationErrors('email');
         $this->assertDatabaseCount('users', 1);
     }
 
@@ -94,7 +94,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         $user->mfa()->create(['type' => 'totp', 'actif' => true]);
         $service = app(MfaService::class);
         $codes = $service->genererCodesRecuperation($user);
-        SessionHelper::stockerMfaPendante($keys['kek'], $keys['cle_privee'], 'totp');
+        SessionHelper::stockerMfaPendante($user->id, 'totp');
         self::assertTrue($service->verifierCode($user, $codes[0]));
         self::assertCount(7, $user->mfa()->sole()->codes_recuperation);
         self::assertFalse($service->verifierCode($user, $codes[0]));
@@ -106,8 +106,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         [$user, $keys] = $this->registeredUser();
         $user->mfa()->create(['type' => 'totp', 'actif' => true]);
         $code = app(MfaService::class)->genererCodesRecuperation($user)[0];
-        SessionHelper::stockerMfaPendante($keys['kek'], $keys['cle_privee'], 'totp');
-        SessionHelper::mfaUserIdPending($user->id);
+        SessionHelper::stockerMfaPendante($user->id, 'totp');
         $this->travel(11)->minutes();
         $this->post('/verification-mfa', ['code' => $code])->assertRedirect(route('connexion'));
         $this->assertGuest();
@@ -118,8 +117,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
     {
         [$user, $keys] = $this->registeredUser();
         $user->mfa()->create(['type' => 'email', 'actif' => true]);
-        SessionHelper::stockerMfaPendante($keys['kek'], $keys['cle_privee'], 'email');
-        SessionHelper::mfaUserIdPending($user->id);
+        SessionHelper::stockerMfaPendante($user->id, 'email');
         $this->post('/verification-mfa/renvoyer')->assertRedirect(route('mfa.verify'));
         $this->assertGuest();
         Mail::assertSent(CodeMfaMail::class);
@@ -133,17 +131,18 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         $provider = Mockery::mock();
         $provider->shouldReceive('user')->once()->andReturn($oauth);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
-        $this->withSession(['crypto.kek' => base64_encode(random_bytes(32)), 'crypto.cle_privee' => 'old', 'auth.mfa_verifie' => true]);
-        $this->get('/auth/google/callback')->assertRedirect(route('oauth.master-password'));
+        $this->withSession(['zk.preuve' => ['user' => 999, 'at' => time()], 'auth.mfa_verifie' => true]);
+        $this->get('/auth/google/callback')->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticated();
-        self::assertNull(SessionHelper::obtenirKek());
+        self::assertNull(session('zk.preuve'));
         self::assertFalse(SessionHelper::mfaVerifie());
     }
 
-    public function test_invalid_private_key_cannot_unlock_a_session_with_a_valid_kek(): void
+    public function test_a_proof_for_another_account_does_not_open_this_vault(): void
     {
-        $this->actingAs($this->user())->withSession(['crypto.kek' => base64_encode(random_bytes(32)), 'crypto.cle_privee' => 'invalid'])
-            ->getJson('/dashboard')->assertStatus(423);
+        $other = $this->user();
+        $this->actingAs($this->user())->withSession(['zk.preuve' => ['user' => $other->id, 'at' => time()]])
+            ->getJson('/coffre/donnees')->assertStatus(423);
     }
 
     public function test_empty_share_selection_denies_http_api_and_direct_web_access(): void
@@ -154,7 +153,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         $element = $this->element($vault, $key);
         [, $privateKey] = $this->share($owner, $recipient, $vault, $key, ['element_ids' => []]);
         $token = $recipient->createToken('audit', ['read:services'])->plainTextToken;
-        $this->withToken($token)->getJson('/api/services')->assertOk()->assertJsonPath('total', 0);
+        $this->withToken($token)->getJson('/api/v2/vault')->assertOk()->assertJsonCount(0, 'elements');
         $this->unlock($recipient, random_bytes(32), $privateKey);
         $this->getJson('/services/'.$element->id)->assertForbidden();
     }
@@ -187,7 +186,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         $cipher = $element->payload_encrypted;
         $this->unlock($user, $kek);
         $this->delete('/services/'.$element->id)->assertRedirect();
-        $this->get('/corbeille')->assertOk()->assertSee($element->label);
+        $this->get('/corbeille')->assertOk()->assertDontSee($element->label);
         $this->unlock($this->user(), random_bytes(32));
         $this->patch('/corbeille/'.$element->id.'/restaurer')->assertNotFound();
         $this->unlock($user, $kek);
@@ -212,29 +211,6 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         self::assertNull(ElementCoffre::withTrashed()->find($old->id));
         self::assertNotNull(ElementCoffre::withTrashed()->find($recent->id));
         self::assertNotNull(ElementCoffre::find($live->id));
-    }
-
-    public function test_explicit_blank_password_is_preserved_but_notes_and_url_can_be_cleared(): void
-    {
-        $user = $this->user();
-        [$vault, $key, $kek] = $this->vault($user);
-        $element = $this->element($vault, $key, ['url' => 'https://example.test']);
-        $this->unlock($user, $kek);
-        $this->put('/services/'.$element->id, ['type' => 'login', 'label' => 'Updated', 'mot_de_passe' => '', 'notes' => '', 'url' => ''])->assertRedirect();
-        $decoded = app(CoffreService::class)->lireElement($element->fresh(), $key)['donnees'];
-        self::assertSame('vault-secret-value', $decoded['mot_de_passe']);
-        self::assertEmpty($decoded['notes'] ?? null);
-        self::assertNull($element->fresh()->url);
-    }
-
-    public function test_changing_an_existing_element_type_is_rejected_without_data_loss(): void
-    {
-        $user = $this->user();
-        [$vault, $key, $kek] = $this->vault($user);
-        $element = $this->element($vault, $key);
-        $this->unlock($user, $kek);
-        $this->putJson('/services/'.$element->id, ['type' => 'carte', 'label' => 'Changed'])->assertUnprocessable();
-        self::assertSame($element->payload_encrypted, $element->fresh()->payload_encrypted);
     }
 
     public function test_family_removal_revokes_tagged_invites_and_shares_but_preserves_personal_shares(): void
@@ -265,7 +241,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         [$vault, , $kek] = $this->vault($owner);
         $group = FamilyGroup::create(['owner_id' => $owner->id, 'nom' => 'Test', 'coffre_id' => $vault->id]);
         try {
-            app(FamilyMembershipService::class)->add($group, $this->user(), $kek);
+            app(FamilyMembershipService::class)->add($group, $this->user(), 'wrapped-family-key');
             self::fail('Missing recipient keys should reject the join.');
         } catch (ValidationException) {
             $this->assertDatabaseCount('family_members', 0);
@@ -314,24 +290,10 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
     public function test_sensitive_values_are_not_flashed_after_invalid_account_registration(): void
     {
         $this->post('/inscription', ['name' => '', 'email' => 'bad', 'password' => self::PASSWORD,
-            'password_confirmation' => self::PASSWORD, 'master_password' => self::MASTER])->assertSessionHasErrors();
-        foreach (['password', 'password_confirmation', 'master_password'] as $key) {
+            'password_confirmation' => self::PASSWORD, ...BrowserClient::account(self::MASTER)['upload']])->assertSessionHasErrors();
+        foreach (['password', 'password_confirmation', 'auth_token'] as $key) {
             self::assertNull(session()->getOldInput($key));
         }
-    }
-
-    public function test_master_password_change_preserves_significant_whitespace(): void
-    {
-        [$user, $keys] = $this->registeredUser();
-        $this->unlock($user, $keys['kek'], $keys['cle_privee']);
-        $newPassword = '  significant-whitespace-password  ';
-        $this->post('/settings/mot-de-passe', ['ancien_master_password' => self::MASTER,
-            'nouveau_master_password' => $newPassword, 'nouveau_master_password_confirmation' => $newPassword])
-            ->assertRedirect(route('settings'))->assertSessionHasNoErrors();
-        $unlocked = app(CleManagementService::class)->deverouillerCles($user->fresh(), $newPassword);
-        self::assertSame($keys['cle_privee'], $unlocked['cle_privee']);
-        sodium_memzero($unlocked['kek']);
-        sodium_memzero($unlocked['cle_privee']);
     }
 
     public function test_verification_resend_transport_failure_preserves_account_without_500(): void
@@ -347,21 +309,24 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
     {
         $user = $this->user(['email_verified_at' => null]);
         $code = app(ExtensionHandoffService::class)->genererCode($user);
-        $this->postJson('/api/auth/extension/echanger-code', ['code' => $code])->assertUnprocessable();
+        $this->postJson('/api/v2/auth/extension/echanger-code', ['code' => $code])->assertUnprocessable();
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_invitation_transport_failure_does_not_report_email_delivery(): void
     {
-        [$owner, $keys] = $this->registeredUser();
+        [$owner, $browser] = $this->registeredUser();
         [$recipient] = $this->registeredUser();
-        [$vault, $key] = $this->vault($owner, $keys['kek']);
-        $element = $this->element($vault, $key);
+        $item = BrowserClient::element($browser['data_key']);
+        $element = $owner->coffres()->sole()->elements()->create(['type' => 'login', 'label' => '', 'iv' => '', 'auth_tag' => '', ...BrowserClient::upload($item)]);
         $this->instance(MailDeliveryInterface::class,
             Mockery::mock(MailDeliveryInterface::class)->shouldReceive('send')->once()->andReturn(false)->getMock());
-        $this->unlock($owner, $keys['kek'], $keys['cle_privee']);
-        $this->post('/partage', ['coffre_id' => $vault->id, 'element_ids' => [$element->id],
-            'permission' => 'lecture', 'email' => $recipient->email])->assertRedirect()->assertSessionHas('toast.type', 'warning');
+        $this->unlock($owner);
+        $this->postJson('/partage', ['coffre_id' => $element->coffre_id, 'element_ids' => [$element->id], 'permission' => 'lecture',
+            'email' => $recipient->email, 'destinataires' => [['id' => $recipient->id, 'cles' => [
+                $element->id => BrowserClient::wrapFor($item['item_key'], $recipient->clesUser->public_key),
+            ]]]])->assertCreated();
+        self::assertSame('warning', session('toast.type'));
         $this->assertDatabaseCount('invitations_partage', 1);
     }
 }

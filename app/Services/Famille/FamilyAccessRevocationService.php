@@ -2,6 +2,7 @@
 
 namespace App\Services\Famille;
 
+use App\Models\Coffre;
 use App\Models\FamilyGroup;
 use App\Models\FamilyMember;
 use App\Models\InvitationPartage;
@@ -27,6 +28,10 @@ final class FamilyAccessRevocationService
                 ->where($scope)->where('statut', 'en_attente')
                 ->update(['statut' => 'expiree', 'traitee_le' => now()]);
             $membership->delete();
+            // L'ancien membre a pu conserver la clé du coffre : le propriétaire devra la renouveler.
+            if ($group->coffre_id) {
+                Coffre::whereKey($group->coffre_id)->update(['rotation_requise' => true]);
+            }
         });
     }
 

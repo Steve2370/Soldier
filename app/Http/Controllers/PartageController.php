@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\SessionHelper;
 use App\Http\Requests\SendShareInvitationRequest;
 use App\Mail\InvitationAccepteeMail;
 use App\Models\FamilyGroup;
 use App\Models\InvitationPartage;
+use App\Models\PartageElement;
 use App\Models\ShareCoffre;
+use App\Models\User;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use App\Services\Partage\AcceptShareInvitation;
 use App\Services\Partage\SendShareInvitations;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Random\RandomException;
 
+/**
+ * Partage par élément. Les noms des éléments sont chiffrés : la page reçoit les
+ * identifiants, le navigateur affiche les noms après déchiffrement.
+ */
 class PartageController extends Controller
 {
     public function __construct(
@@ -24,123 +31,124 @@ class PartageController extends Controller
         private readonly AcceptShareInvitation $acceptInvitation,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $user = auth()->user();
+        /** @var User $user */
+        $user = $request->user();
 
         $partagesEnvoyes = ShareCoffre::with(['coffre', 'destinataire'])
-            ->where('proprietaire_id', $user->id)
-            ->orderByDesc('created_at')
-            ->get();
-
+            ->where('proprietaire_id', $user->id)->orderByDesc('created_at')->get();
         $partagesRecus = ShareCoffre::with(['coffre', 'proprietaire'])
-            ->where('destinataire_id', $user->id)
-            ->actifs()
-            ->orderByDesc('created_at')
-            ->get();
-
+            ->where('destinataire_id', $user->id)->actifs()->orderByDesc('created_at')->get();
+        $elementsEnvoyes = PartageElement::with(['destinataire', 'element'])
+            ->where('proprietaire_id', $user->id)->whereHas('element')->orderByDesc('created_at')->get();
+        $elementsRecus = PartageElement::with(['proprietaire', 'element'])
+            ->where('destinataire_id', $user->id)->actifs()->whereHas('element')->orderByDesc('created_at')->get();
         $invitationsEnAttente = InvitationPartage::with('coffre')
-            ->where('expediteur_id', $user->id)
-            ->where('statut', 'en_attente')
-            ->where('expire_le', '>', now())
-            ->orderByDesc('created_at')
-            ->get();
+            ->where('expediteur_id', $user->id)->where('statut', 'en_attente')
+            ->where('expire_le', '>', now())->orderByDesc('created_at')->get();
 
-        $coffres = $user->coffres()->with('elements')->withCount('elements')->get();
-        $familyGroup = FamilyGroup::where('owner_id', $user->id)
-            ->with('members.user')
-            ->first();
+        $coffres = $user->coffres()->withCount('elements')->get(['id', 'nom']);
+        $familyGroup = FamilyGroup::where('owner_id', $user->id)->with('members.user')->first();
         $familyMembers = $familyGroup ? $familyGroup->members->where('role', 'member') : collect();
 
         return view('partage.index', compact(
-            'partagesEnvoyes',
-            'partagesRecus',
-            'invitationsEnAttente',
-            'coffres',
-            'familyGroup',
-            'familyMembers'
+            'partagesEnvoyes', 'partagesRecus', 'elementsEnvoyes', 'elementsRecus',
+            'invitationsEnAttente', 'coffres', 'familyGroup', 'familyMembers',
         ));
     }
 
-    /**
-     * @throws RandomException
-     * @throws \SodiumException
-     */
-    public function envoyer(SendShareInvitationRequest $request): RedirectResponse
+    /** Clés publiques des destinataires, pour chiffrer la clé de chaque élément dans le navigateur. */
+    public function destinataires(Request $request): JsonResponse
     {
-        $kek = SessionHelper::obtenirKek();
-        try {
-            $result = $this->sendInvitations->send($request->user(), $request->validated(), $kek);
-        } finally {
-            sodium_memzero($kek);
+        $family = $request->boolean('partage_groupe');
+        abort_if($family && ! $request->user()->hasFamilyPlan(), 403);
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => mb_strtolower(trim($request->input('email')))]);
         }
-
-        ActivityLogService::log('partage_envoye', "{$result['created']} invitation(s) de partage créée(s)");
-
-        return redirect()->route('partage.index')->with('toast', [
-            'type' => $result['sent'] === $result['created'] ? 'success' : 'warning',
-            'titre' => $result['sent'] === $result['created'] ? 'Invitations envoyées' : 'Envoi incomplet',
-            'message' => "{$result['created']} invitation(s) créée(s), {$result['sent']} email(s) envoyé(s)."
-                .($result['sent'] === $result['created'] ? '' : ' Annulez puis renvoyez les invitations non reçues lorsque le service est rétabli.'),
+        $request->validate([
+            'partage_groupe' => ['sometimes', 'boolean'],
+            'coffre_id' => ['sometimes', 'nullable', 'integer'],
+            'email' => [Rule::excludeIf($family), 'required', 'string', 'email', 'max:255'],
         ]);
+
+        return response()->json(['destinataires' => $this->sendInvitations->recipients(
+            $request->user(), $family, $request->input('email'),
+            $request->filled('coffre_id') ? (int) $request->input('coffre_id') : null,
+        )]);
     }
 
-    /**
-     * @throws \SodiumException
-     */
+    public function envoyer(SendShareInvitationRequest $request): JsonResponse
+    {
+        $result = $this->sendInvitations->send($request->user(), $request->validated());
+        ActivityLogService::log('partage_envoye', "{$result['created']} invitation(s) de partage créée(s)");
+
+        $complet = $result['sent'] === $result['created'];
+        session()->flash('toast', [
+            'type' => $complet ? 'success' : 'warning',
+            'titre' => $complet ? 'Invitations envoyées' : 'Envoi incomplet',
+            'message' => "{$result['created']} invitation(s) créée(s), {$result['sent']} email(s) envoyé(s)."
+                .($complet ? '' : ' Annulez puis renvoyez les invitations non reçues lorsque le service est rétabli.'),
+        ]);
+
+        return response()->json([...$result, 'redirect' => route('partage.index')], 201);
+    }
+
     public function accepter(string $token): RedirectResponse
     {
         $user = auth()->user();
-        $share = $this->acceptInvitation->accept($user, $token);
-        $coffre = $share->coffre;
-        if ($share->wasRecentlyCreated && $share->proprietaire) {
-            $this->mailDelivery->send($share->proprietaire->email, new InvitationAccepteeMail($share->proprietaire, $user, $coffre->nom));
+        $result = $this->acceptInvitation->accept($user, $token);
+        $invitation = $result['invitation'];
+        $coffre = $invitation->coffre;
+        if ($result['nouveau'] && $invitation->expediteur) {
+            $this->mailDelivery->send($invitation->expediteur->email, new InvitationAccepteeMail($invitation->expediteur, $user, $coffre->nom));
         }
-        ActivityLogService::log('partage_accepte', "Partage accepté — coffre : {$coffre->nom}");
+        ActivityLogService::log('partage_accepte', "Partage accepté — {$result['elements']} élément(s)");
 
         return redirect()->route('dashboard')->with('toast', [
-            'type' => 'success', 'titre' => 'Invitation acceptée', 'message' => "Le coffre « {$coffre->nom} » est maintenant dans votre dashboard.",
+            'type' => 'success', 'titre' => 'Invitation acceptée',
+            'message' => "{$result['elements']} élément(s) partagé(s) par {$invitation->expediteur->name} sont maintenant dans votre dashboard.",
         ]);
     }
 
+    /** Ancien partage de coffre entier. */
     public function revoquer(ShareCoffre $share): RedirectResponse
     {
-        $user = auth()->user();
-
-        if ($share->proprietaire_id !== $user->id) {
-            abort(403);
-        }
+        abort_if($share->proprietaire_id !== auth()->id(), 403);
 
         $nomDestinataire = $share->destinataire->name;
         $share->delete();
-
         ActivityLogService::log('partage_revoque', "Accès révoqué pour {$nomDestinataire}");
 
-        return redirect()
-            ->route('partage.index')
-            ->with('toast', [
-                'type' => 'warning',
-                'titre' => 'Accès révoqué',
-                'message' => "{$nomDestinataire} n'a plus accès à ce coffre.",
-            ]);
+        return redirect()->route('partage.index')->with('toast', [
+            'type' => 'warning', 'titre' => 'Accès révoqué', 'message' => "{$nomDestinataire} n'a plus accès à ce coffre.",
+        ]);
+    }
+
+    public function revoquerElement(Request $request, PartageElement $partage): JsonResponse|RedirectResponse
+    {
+        abort_if($partage->proprietaire_id !== $request->user()->id, 403);
+
+        $nomDestinataire = $partage->destinataire?->name ?? 'Le destinataire';
+        $partage->delete();
+        ActivityLogService::log('partage_revoque', "Accès à un élément révoqué pour {$nomDestinataire}");
+
+        $toast = ['type' => 'warning', 'titre' => 'Accès révoqué', 'message' => "{$nomDestinataire} n'a plus accès à cet élément."];
+
+        return $request->expectsJson()
+            ? response()->json(['revoque' => true])
+            : redirect()->route('partage.index')->with('toast', $toast);
     }
 
     public function annulerInvitation(InvitationPartage $invitation): RedirectResponse
     {
-        if ($invitation->expediteur_id !== auth()->id()) {
-            abort(403);
-        }
+        abort_if($invitation->expediteur_id !== auth()->id(), 403);
 
         $invitation->update(['statut' => 'expiree']);
-
         ActivityLogService::log('invitation_annulee', "Invitation annulée pour {$invitation->email_destinataire}");
 
-        return redirect()
-            ->route('partage.index')
-            ->with('toast', [
-                'type' => 'info',
-                'titre' => 'Invitation annulée',
-                'message' => 'L\'invitation a été annulée.',
-            ]);
+        return redirect()->route('partage.index')->with('toast', [
+            'type' => 'info', 'titre' => 'Invitation annulée', 'message' => 'L\'invitation a été annulée.',
+        ]);
     }
 }

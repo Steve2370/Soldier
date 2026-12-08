@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', 'Modifier — ' . $donnees['label'])
+@section('title', 'Modifier')
 
 @section('content')
-    <div x-data="modifierService(@js($donnees['label']), @js($donnees['url'] ?? ''), @js($donnees['favicon_url'] ?? ''))">
+    <div x-data="modifierService({{ $element->id }}, @js($element->type))">
 
         <a href="{{ route('services.afficher', $element->id) }}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; color: var(--text-muted); text-decoration: none; margin-bottom: 14px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -19,9 +19,8 @@
 
         <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; max-width: 1100px;">
         <div class="card s-hud" style="flex: 999 1 560px; min-width: 0;">
-            <form method="POST" action="{{ route('services.mettreAJour', $element->id) }}">
-                @csrf @method('PUT')
-                <input type="hidden" name="type" value="{{ $donnees['type'] }}">
+            <div x-show="chargement" class="s-mono" style="font-size: 0.8rem; color: var(--neon-soft); padding: 12px 0;">Déchiffrement dans ce navigateur…</div>
+            <form x-ref="formulaire" x-show="!chargement" x-cloak @submit.prevent="enregistrer($event)" novalidate>
 
                 <div style="background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px;">
                     <div style="width: 46px; height: 46px; border-radius: 12px; background: #0e1a27; border: 1px solid rgba(79,195,247,0.4); box-shadow: 0 0 18px rgba(79,195,247,.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; color: var(--accent-bright);">
@@ -37,12 +36,12 @@
                                     'autre' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>',
                                 ];
                             @endphp
-                            {!! $svgType[$donnees['type']] ?? $svgType['autre'] !!}
+                            {!! $svgType[$element->type] ?? $svgType['autre'] !!}
                         </div>
                     </div>
                     <div style="flex: 1; min-width: 0;">
                         <div style="font-weight: 700; font-size: 0.9375rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="label || 'Nom du service'"></div>
-                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;" x-text="urlAffichee || '{{ ucfirst($donnees['type']) }}'"></div>
+                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;" x-text="urlAffichee || '{{ ucfirst($element->type) }}'"></div>
                     </div>
                     <span style="display: inline-flex; align-items: center; background: rgba(79,195,247,0.15); border: 1px solid rgba(79,195,247,0.3); border-radius: 20px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; color: var(--accent-bright); flex-shrink: 0;">Modification</span>
                 </div>
@@ -51,20 +50,18 @@
                     <label for="label">Nom du service <span style="color: var(--danger);">*</span></label>
                     <input type="text" id="label" name="label"
                            class="input @error('label') input-error @enderror"
-                           value="{{ old('label', $donnees['label']) }}"
                            x-model="label" @input="mettreAJourFavicon()"
                            placeholder="Ex : GitHub, Netflix..." autocomplete="off">
                     @error('label')<p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>@enderror
                 </div>
 
-                @if($donnees['type'] === 'login')
+                @if($element->type === 'login')
                     <div style="margin-bottom: 18px;">
                         <label for="url">URL du service</label>
                         <div style="position: relative;">
                             <svg style="position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none;" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                             <input type="url" id="url" name="url"
                                    class="input @error('url') input-error @enderror"
-                                   value="{{ old('url', $donnees['url'] ?? '') }}"
                                    x-model="url" @input="mettreAJourFavicon()"
                                    placeholder="https://github.com" style="padding-left: 38px;">
                         </div>
@@ -77,7 +74,6 @@
                             <svg style="position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none;" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                             <input type="text" id="identifiant" name="identifiant"
                                    class="input @error('identifiant') input-error @enderror"
-                                   value="{{ old('identifiant', $donnees['donnees']['identifiant'] ?? '') }}"
                                    placeholder="sergentn@soldier.com" autocomplete="off" style="padding-left: 38px;">
                         </div>
                         @error('identifiant')<p class="error-msg">{{ $message }}</p>@enderror
@@ -120,91 +116,90 @@
                         @error('mot_de_passe')<p class="error-msg">{{ $message }}</p>@enderror
                     </div>
 
-                @elseif($donnees['type'] === 'carte')
+                @elseif($element->type === 'carte')
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px;">
                         <div>
                             <label>Numéro de carte</label>
-                            <input type="text" name="numero" class="input" value="{{ old('numero', $donnees['donnees']['numero'] ?? '') }}" placeholder="•••• •••• •••• ••••" maxlength="25">
+                            <input type="text" name="numero" class="input" placeholder="•••• •••• •••• ••••" maxlength="25">
                         </div>
                         <div>
                             <label>Titulaire</label>
-                            <input type="text" name="titulaire" class="input" value="{{ old('titulaire', $donnees['donnees']['titulaire'] ?? '') }}" placeholder="LEON BELTRAN">
+                            <input type="text" name="titulaire" class="input" placeholder="LEON BELTRAN">
                         </div>
                         <div>
                             <label>Expiration</label>
-                            <input type="text" name="expiration" class="input" value="{{ old('expiration', $donnees['donnees']['expiration'] ?? '') }}" placeholder="MM/AA" maxlength="5">
+                            <input type="text" name="expiration" class="input" placeholder="MM/AA" maxlength="5">
                         </div>
                         <div>
                             <label>CVV</label>
-                            <input type="text" name="cvv" class="input" value="{{ old('cvv', $donnees['donnees']['cvv'] ?? '') }}" placeholder="•••" maxlength="4">
+                            <input type="text" name="cvv" class="input" placeholder="•••" maxlength="4">
                         </div>
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Code PIN</label>
-                        <input type="text" name="code_pin" class="input" value="{{ old('code_pin', $donnees['donnees']['code_pin'] ?? '') }}" placeholder="••••">
+                        <input type="text" name="code_pin" class="input" placeholder="••••">
                     </div>
 
-                @elseif($donnees['type'] === 'note')
+                @elseif($element->type === 'note')
                     <div style="margin-bottom: 18px;">
                         <label>Contenu <span style="color: var(--danger);">*</span></label>
-                        <textarea name="contenu" class="input" rows="6" placeholder="Votre note sécurisée..." style="resize: vertical; line-height: 1.6;">{{ old('contenu', $donnees['donnees']['contenu'] ?? '') }}</textarea>
+                        <textarea name="contenu" class="input" rows="6" placeholder="Votre note sécurisée..." style="resize: vertical; line-height: 1.6;"></textarea>
                     </div>
 
-                @elseif($donnees['type'] === 'identite')
+                @elseif($element->type === 'identite')
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px;">
                         <div>
                             <label>Prénom</label>
-                            <input type="text" name="prenom" class="input" value="{{ old('prenom', $donnees['donnees']['prenom'] ?? '') }}" placeholder="Leon">
+                            <input type="text" name="prenom" class="input" placeholder="Leon">
                         </div>
                         <div>
                             <label>Nom</label>
-                            <input type="text" name="nom" class="input" value="{{ old('nom', $donnees['donnees']['nom'] ?? '') }}" placeholder="Beltran">
+                            <input type="text" name="nom" class="input" placeholder="Beltran">
                         </div>
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Email</label>
-                        <input type="email" name="email" class="input" value="{{ old('email', $donnees['donnees']['email'] ?? '') }}" placeholder="sergent@soldier.com">
+                        <input type="email" name="email" class="input" placeholder="sergent@soldier.com">
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px;">
                         <div>
                             <label>Téléphone</label>
-                            <input type="text" name="telephone" class="input" value="{{ old('telephone', $donnees['donnees']['telephone'] ?? '') }}" placeholder="+1 514 555 0123">
+                            <input type="text" name="telephone" class="input" placeholder="+1 514 555 0123">
                         </div>
                         <div>
                             <label>N° Passeport / Pièce</label>
-                            <input type="text" name="passeport" class="input" value="{{ old('passeport', $donnees['donnees']['passeport'] ?? '') }}" placeholder="AB123456">
+                            <input type="text" name="passeport" class="input" placeholder="AB123456">
                         </div>
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Adresse</label>
-                        <textarea name="adresse" class="input" rows="2" placeholder="123 rue Principale, Montréal, QC" style="resize: vertical;">{{ old('adresse', $donnees['donnees']['adresse'] ?? '') }}</textarea>
+                        <textarea name="adresse" class="input" rows="2" placeholder="123 rue Principale, Montréal, QC" style="resize: vertical;"></textarea>
                     </div>
 
                     {{-- ═══════════════════════════════ CLÉS SSH ════════════════════════════ --}}
-                @elseif($donnees['type'] === 'cles')
+                @elseif($element->type === 'cles')
                     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 18px;">
                         <div>
                             <label>Serveur</label>
-                            <input type="text" name="serveur" class="input" value="{{ old('serveur', $donnees['donnees']['serveur'] ?? '') }}" placeholder="ssh.monserveur.com">
+                            <input type="text" name="serveur" class="input" placeholder="ssh.monserveur.com">
                         </div>
                         <div>
                             <label>Port</label>
-                            <input type="number" name="port" class="input" value="{{ old('port', $donnees['donnees']['port'] ?? 22) }}" placeholder="22" min="1" max="65535">
+                            <input type="number" name="port" class="input" placeholder="22" min="1" max="65535">
                         </div>
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Username</label>
-                        <input type="text" name="username" class="input" value="{{ old('username', $donnees['donnees']['username'] ?? '') }}" placeholder="root">
+                        <input type="text" name="username" class="input" placeholder="root">
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Clé privée</label>
-                        <textarea name="cle_privee" class="input" rows="5" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----" style="resize: vertical; font-family: 'Courier New', monospace; font-size: 0.8rem;">{{ old('cle_privee', $donnees['donnees']['cle_privee'] ?? '') }}</textarea>
+                        <textarea name="cle_privee" class="input" rows="5" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----" style="resize: vertical; font-family: 'Courier New', monospace; font-size: 0.8rem;"></textarea>
                     </div>
                     <div style="margin-bottom: 18px;">
                         <label>Mot de passe / Passphrase</label>
                         <div style="position: relative;">
                             <input type="password" name="passphrase_ssh" class="input"
-                                   value="{{ old('passphrase_ssh', $donnees['donnees']['passphrase_ssh'] ?? '') }}"
                                    placeholder="••••••••" autocomplete="off" style="padding-right: 44px;">
                             <button type="button" onclick="var i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';" class="icon-btn" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -212,20 +207,20 @@
                         </div>
                     </div>
 
-                @elseif($donnees['type'] === 'autre')
+                @elseif($element->type === 'autre')
                     <div style="margin-bottom: 18px;">
                         <label>Contenu</label>
-                        <textarea name="contenu" class="input" rows="4" placeholder="Valeur, token, données diverses..." style="resize: vertical; line-height: 1.6;">{{ old('contenu', $donnees['donnees']['contenu'] ?? '') }}</textarea>
+                        <textarea name="contenu" class="input" rows="4" placeholder="Valeur, token, données diverses..." style="resize: vertical; line-height: 1.6;"></textarea>
                     </div>
                 @endif
 
-                @if($donnees['type'] !== 'note')
+                @if($element->type !== 'note')
                     <div style="margin-bottom: 28px;">
                         <label for="notes">Notes</label>
                         <textarea id="notes" name="notes"
                                   class="input @error('notes') input-error @enderror"
                                   placeholder="Informations complémentaires..."
-                                  rows="3" style="resize: vertical; line-height: 1.5;">{{ old('notes', $donnees['donnees']['notes'] ?? '') }}</textarea>
+                                  rows="3" style="resize: vertical; line-height: 1.5;"></textarea>
                         @error('notes')<p class="error-msg">{{ $message }}</p>@enderror
                     </div>
                 @endif
@@ -235,7 +230,8 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         Annuler
                     </a>
-                    <button type="submit" class="btn-primary">
+                    <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="flex-basis: 100%; text-align: right;"></p>
+                    <button type="submit" class="btn-primary" :disabled="busy">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                         Sauvegarder les modifications
                     </button>

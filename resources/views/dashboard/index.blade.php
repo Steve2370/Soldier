@@ -3,44 +3,38 @@
 
 @section('content')
     @php
-        $tousElements = collect($services)->flatMap(fn ($groupe) => $groupe['elements']);
-        $totalElements = $tousElements->count();
-        $motsDePasse = $tousElements
-            ->filter(fn ($e) => ($e['type'] ?? '') === 'login' && ! empty($e['donnees']['mot_de_passe'] ?? null))
-            ->map(fn ($e) => (string) $e['donnees']['mot_de_passe'])
-            ->values();
-        $classes = fn (string $p) => (int) preg_match('/[a-z]/', $p) + (int) preg_match('/[A-Z]/', $p) + (int) preg_match('/[0-9]/', $p) + (int) preg_match('/[^a-zA-Z0-9]/', $p);
-        $nbFaibles = $motsDePasse->filter(fn ($p) => mb_strlen($p) < 12 || $classes($p) < 3)->count();
-        $nbReutilises = $motsDePasse->countBy()->filter(fn ($n) => $n > 1)->sum();
-        $nbSains = max(0, $motsDePasse->count() - $motsDePasse->filter(fn ($p) => mb_strlen($p) < 12 || $classes($p) < 3 || $motsDePasse->countBy()[$p] > 1)->count());
-        $score = $motsDePasse->count() > 0 ? (int) round(100 * $nbSains / $motsDePasse->count()) : 100;
-        $nbTypes = $tousElements->pluck('type')->unique()->count();
+        $typeIcons = [
+            'login' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+            'carte' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
+            'note' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+            'identite' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+            'cles' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+            'autre' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4"/></svg>',
+        ];
     @endphp
 
     <div x-data="dashboard()">
 
-        @if(session('security_alert'))
-            <div x-data="{ show: true }" x-show="show" x-transition role="alert"
-                 style="margin-bottom: 20px; background: rgba(255,90,100,0.08); border: 1px solid rgba(255,90,100,0.4); border-radius: 12px; padding: 14px 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgba(255,90,100,.12);">
-                <svg style="flex-shrink:0; margin-top:2px;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff5a64" stroke-width="2.5">
-                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-                <div style="flex:1;">
-                    <div style="font-size:0.85rem; color:#ff9aa0; margin-bottom:4px;">Alerte de sécurité</div>
-                    <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">Un ou plusieurs éléments de votre coffre n'ont pas pu être déchiffrés. Cela peut indiquer une tentative de manipulation de vos données. Contactez <a href="mailto:support@soldierkey.com" style="color:#ff9aa0;">support@soldierkey.com</a>.</div>
-                </div>
-                <button @click="show = false" aria-label="Fermer l'alerte" style="background:none; border:none; cursor:pointer; color:var(--text-muted); flex-shrink:0;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
+        <div x-show="alerte" x-cloak x-transition role="alert"
+             style="margin-bottom: 20px; background: rgba(255,90,100,0.08); border: 1px solid rgba(255,90,100,0.4); border-radius: 12px; padding: 14px 18px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgba(255,90,100,.12);">
+            <svg style="flex-shrink:0; margin-top:2px;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff5a64" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div style="flex:1;">
+                <div style="font-size:0.85rem; color:#ff9aa0; margin-bottom:4px;">Alerte de sécurité</div>
+                <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">Un ou plusieurs éléments de votre coffre n'ont pas pu être déchiffrés dans ce navigateur. Cela peut indiquer une tentative de manipulation de vos données. Contactez <a href="mailto:support@soldierkey.com" style="color:#ff9aa0;">support@soldierkey.com</a>.</div>
             </div>
-        @endif
+            <button @click="alerte = false" aria-label="Fermer l'alerte" style="background:none; border:none; cursor:pointer; color:var(--text-muted); flex-shrink:0;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
 
         <div class="s-page-head">
             <div>
                 <h1 style="margin-top: 10px;">Mes services</h1>
                 <p class="s-sub s-mono">
-                    <span data-countup style="color: var(--text-primary);">{{ $totalElements }}</span>
-                    entrées · <span class="s-neon">chiffrées AES-256-GCM</span>
+                    <span style="color: var(--text-primary);" x-text="chargement ? '…' : stats.total">…</span>
+                    entrées · <span class="s-neon">déchiffrées dans ce navigateur</span>
                 </p>
             </div>
             <a href="{{ route('services.creer') }}" class="btn-primary">
@@ -49,169 +43,119 @@
             </a>
         </div>
 
-        @if($totalElements > 0)
+        <div x-show="chargement" class="card s-hud" style="text-align: center; padding: 48px 20px;">
+            <p class="s-mono" style="font-size: 0.8rem; color: var(--neon-soft);">Déchiffrement du coffre dans ce navigateur…</p>
+        </div>
+
+        <template x-if="!chargement && stats.total > 0">
             <div class="s-stagger" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 28px;">
                 <div class="card s-hud s-scan s-glow" style="padding: 20px; display: flex; align-items: center; gap: 18px;">
                     <span class="s-scan-line"></span>
-                    <svg viewBox="0 0 84 84" role="img" aria-label="Score de sécurité {{ $score }} sur 100" style="width: 78px; height: 78px; flex-shrink: 0; transform: rotate(-90deg);">
+                    <svg viewBox="0 0 84 84" role="img" :aria-label="'Score de sécurité ' + stats.score + ' sur 100'" style="width: 78px; height: 78px; flex-shrink: 0; transform: rotate(-90deg);">
                         <circle cx="42" cy="42" r="36" fill="none" stroke="#12202e" stroke-width="6"/>
-                        <circle class="s-gauge-arc" data-gauge="{{ $score }}" cx="42" cy="42" r="36" fill="none" stroke="{{ $score >= 80 ? '#3df5c0' : ($score >= 50 ? '#f2b544' : '#ff5a64') }}" stroke-width="6" stroke-linecap="round"/>
+                        <circle cx="42" cy="42" r="36" fill="none" :stroke="stats.score >= 80 ? '#3df5c0' : (stats.score >= 50 ? '#f2b544' : '#ff5a64')" stroke-width="6" stroke-linecap="round"
+                                stroke-dasharray="226.2" :stroke-dashoffset="(226.2 * (1 - stats.score / 100)).toFixed(1)"/>
                     </svg>
                     <div>
                         <p class="s-tag" style="color: var(--text-muted);">Score de sécurité</p>
-                        <p style="font-size: 1.9rem; margin-top: 6px;"><span class="{{ $score >= 80 ? 's-neon' : '' }}" data-countup style="{{ $score < 80 ? 'color:' . ($score >= 50 ? '#f5c870' : '#ff9aa0') : '' }}">{{ $score }}</span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
+                        <p style="font-size: 1.9rem; margin-top: 6px;"><span :class="stats.score >= 80 ? 's-neon' : ''" :style="stats.score < 80 ? 'color:' + (stats.score >= 50 ? '#f5c870' : '#ff9aa0') : ''" x-text="stats.score"></span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
                     </div>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Entrées</p>
-                    <p style="font-size: 1.9rem;" data-countup>{{ $totalElements }}</p>
-                    <p style="font-size: 0.72rem; color: var(--text-muted);">{{ $nbTypes }} {{ $nbTypes > 1 ? "types d'éléments" : "type d'élément" }}</p>
+                    <p style="font-size: 1.9rem;" x-text="stats.total"></p>
+                    <p style="font-size: 0.72rem; color: var(--text-muted);" x-text="stats.types + (stats.types > 1 ? ' types d\'éléments' : ' type d\'élément')"></p>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Mots de passe faibles</p>
-                    <p style="font-size: 1.9rem; {{ $nbFaibles > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);' }}" data-countup>{{ $nbFaibles }}</p>
+                    <p style="font-size: 1.9rem;" :style="stats.faibles > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);'" x-text="stats.faibles"></p>
                     <p style="font-size: 0.72rem; color: var(--text-muted);">Moins de 12 caractères ou peu variés</p>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Réutilisés</p>
-                    <p style="font-size: 1.9rem; {{ $nbReutilises > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);' }}" data-countup>{{ $nbReutilises }}</p>
+                    <p style="font-size: 1.9rem;" :style="stats.reutilises > 0 ? 'color:#f5c870; text-shadow: 0 0 18px rgba(242,181,68,.5);' : 'color: var(--neon);'" x-text="stats.reutilises"></p>
                     <a href="{{ route('generateur') }}" style="font-size: 0.72rem; text-decoration: none;">Générer des remplaçants →</a>
                 </div>
             </div>
-        @endif
+        </template>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; align-items: center;">
+        <div x-show="!chargement" style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; align-items: center;">
             <div style="position: relative; flex: 1 1 280px; max-width: 460px;">
                 <svg style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" class="input" placeholder="Rechercher dans le coffre..." aria-label="Rechercher dans le coffre" x-model="recherche" style="padding-left: 42px; min-height: 46px;">
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                 @foreach(['Tous', 'Favoris', 'Récents'] as $filtre)
-                    <button
-                        @click="filtreActif = '{{ $filtre }}'"
-                        :class="filtreActif === '{{ $filtre }}' ? 'filtre-btn-active' : 'filtre-btn'"
-                    >{{ $filtre }}</button>
+                    <button @click="filtreActif = '{{ $filtre }}'" :class="filtreActif === '{{ $filtre }}' ? 'filtre-btn-active' : 'filtre-btn'">{{ $filtre }}</button>
                 @endforeach
             </div>
         </div>
 
-        @if($totalElements > 0)
-            <div class="s-stagger" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;">
-                @foreach($services as $groupe)
-                    @foreach($groupe['elements'] as $element)
-                        <div
-                            class="service-card"
-                            x-show="filtrerElement(@js(strtolower($element['label'])), @js(strtolower($element['url'] ?? '')), {{ $element['favori'] ? 'true' : 'false' }}, {{ $element['id'] }})"
-                            x-transition:enter="transition ease-out duration-200"
-                            x-transition:enter-start="opacity-0 scale-95"
-                            x-transition:enter-end="opacity-100 scale-100"
-                        >
-                            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
-                                <div class="favicon-wrapper">
-                                    @if($element['favicon_url'])
-                                        <img
-                                            src="{{ $element['favicon_url'] }}"
-                                            alt="{{ $element['label'] }}"
-                                            style="width: 26px; height: 26px; object-fit: contain;"
-                                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                                        >
+        <div x-show="!chargement && stats.total > 0" class="s-stagger" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;">
+            <template x-for="item in visibles" :key="item.id">
+                <div class="service-card">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
+                        <div class="favicon-wrapper">
+                            <img x-show="icone(item)" :src="icone(item)" alt="" style="width: 26px; height: 26px; object-fit: contain;" x-on:error="$el.remove()">
+                            <div class="favicon-fallback" x-show="!icone(item)">
+                                <template x-if="item.type === 'login'"><span x-text="initiale(item)"></span></template>
+                                @foreach($typeIcons as $type => $svg)
+                                    @if($type !== 'login')
+                                        <template x-if="item.type === '{{ $type }}'"><span style="display:flex;">{!! $svg !!}</span></template>
                                     @endif
-                                        <div class="favicon-fallback" style="{{ $element['favicon_url'] ? 'display:none;' : '' }}">
-                                            @php
-                                                $typeIcons = [
-                                                    'login' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-                                                    'carte' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
-                                                    'note' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
-                                                    'identite' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
-                                                    'cles' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
-                                                    'autre' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4"/></svg>',
-                                                ];
-                                            @endphp
-                                            @if($element['type'] === 'login' && !$element['favicon_url'])
-                                                {{ strtoupper(substr($element['label'], 0, 1)) }}
-                                            @else
-                                                {!! $typeIcons[$element['type']] ?? $typeIcons['autre'] !!}
-                                            @endif
-                                        </div>
-                                </div>
-
-                                <div style="flex: 1; min-width: 0;">
-                                    <div style="font-size: 0.9rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        {{ $element['label'] }}
-                                    </div>
-                                    @if($element['url'])
-                                        <div class="s-mono" style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px;">
-                                            {{ parse_url($element['url'], PHP_URL_HOST) ?? $element['url'] }}
-                                        </div>
-                                    @endif
-                                </div>
-
-                                @if($groupe['partage'] ?? false)
-                                    <span class="s-chip s-chip-b" title="Partagé avec vous">Partagé</span>
-                                @endif
-
-                                <button
-                                    @click="toggleFavori({{ $element['id'] }}, $el)"
-                                    class="favori-btn {{ $element['favori'] ? 'favori-active' : '' }}"
-                                    title="{{ $element['favori'] ? 'Retirer des favoris' : 'Ajouter aux favoris' }}"
-                                >
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="{{ $element['favori'] ? 'currentColor' : 'none' }}" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                                </button>
-                            </div>
-
-                            <div class="service-ident">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                <span class="s-mono" style="font-size: 0.78rem; color: var(--text-secondary); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                {{ $element['donnees']['identifiant'] ?? '—' }}
-                            </span>
-                                <span class="s-mono" aria-hidden="true" style="font-size: 0.72rem; color: #4e6a82; letter-spacing: .18em;">••••••</span>
-                            </div>
-
-                            <div style="display: flex; gap: 6px;">
-                                <button
-                                    @click="copierMdp(@js($element['donnees']['mot_de_passe'] ?? ''))"
-                                    class="action-chip"
-                                    style="flex: 1;"
-                                    title="Copier le mot de passe"
-                                >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                                    Copier
-                                </button>
-                                <a href="{{ route('services.afficher', $element['id']) }}" class="action-chip" title="Voir">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                </a>
-                                @if(!($groupe['partage'] ?? false) || ($groupe['permission'] ?? '') === 'ecriture')
-                                    <a href="{{ route('services.modifier', $element['id']) }}" class="action-chip" title="Modifier">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                    </a>
-                                @endif
-                                @if(!($groupe['partage'] ?? false))
-                                    <form method="POST" action="{{ route('services.supprimer', $element['id']) }}" @submit.prevent="confirmerSuppression($event, @js($element['label']))">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="action-chip action-chip-danger" title="Supprimer">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                        </button>
-                                    </form>
-                                @endif
+                                @endforeach
                             </div>
                         </div>
-                    @endforeach
-                @endforeach
-            </div>
 
-        @else
-            <div class="card s-hud" style="text-align: center; padding: 72px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px;">
-                <x-soldier.emblem :size="120" />
-                <h2 style="font-size: 1.3rem; font-weight: 400; color: var(--text-primary); margin-top: 10px;">Coffre vide</h2>
-                <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 340px; line-height: 1.6;">
-                    Commencez par ajouter votre premier service. Les données seront chiffrées avant leur stockage.
-                </p>
-                <a href="{{ route('services.creer') }}" class="btn-primary">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    Ajouter un service
-                </a>
-            </div>
-        @endif
+                        <div style="flex: 1; min-width: 0;">
+                            <div style="font-size: 0.9rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="nom(item)"></div>
+                            <div x-show="hote(item)" class="s-mono" style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px;" x-text="hote(item)"></div>
+                        </div>
+
+                        <span x-show="item.source !== 'proprietaire'" class="s-chip s-chip-b" :title="item.proprietaireNom ? 'Partagé par ' + item.proprietaireNom : 'Partagé avec vous'">Partagé</span>
+
+                        <button @click="toggleFavori(item)" class="favori-btn" :class="item.favori && 'favori-active'"
+                                :title="item.favori ? 'Retirer des favoris' : 'Ajouter aux favoris'" x-show="item.permission === 'ecriture'">
+                            <svg width="15" height="15" viewBox="0 0 24 24" :fill="item.favori ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="service-ident">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span class="s-mono" style="font-size: 0.78rem; color: var(--text-secondary); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" x-text="identifiant(item)"></span>
+                        <span class="s-mono" aria-hidden="true" style="font-size: 0.72rem; color: #4e6a82; letter-spacing: .18em;">••••••</span>
+                    </div>
+
+                    <div style="display: flex; gap: 6px;">
+                        <button @click="copierMdp(item)" class="action-chip" style="flex: 1;" title="Copier le mot de passe">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            Copier
+                        </button>
+                        <a :href="'/services/' + item.id" class="action-chip" title="Voir">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </a>
+                        <a x-show="item.permission === 'ecriture' && item.content" :href="'/services/' + item.id + '/modifier'" class="action-chip" title="Modifier">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </a>
+                        <button x-show="item.source === 'proprietaire'" @click="supprimer(item)" class="action-chip action-chip-danger" title="Supprimer">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div x-show="!chargement && stats.total === 0" x-cloak class="card s-hud" style="text-align: center; padding: 72px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px;">
+            <x-soldier.emblem :size="120" />
+            <h2 style="font-size: 1.3rem; font-weight: 400; color: var(--text-primary); margin-top: 10px;">Coffre vide</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 340px; line-height: 1.6;">
+                Commencez par ajouter votre premier service. Il sera chiffré dans ce navigateur avant d'être envoyé.
+            </p>
+            <a href="{{ route('services.creer') }}" class="btn-primary">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Ajouter un service
+            </a>
+        </div>
 
     </div>
 
@@ -363,15 +307,3 @@
     </div>
 
 @endsection
-
-@if(isset($toast))
-    <script>
-        import { showToast } from "../../js/toast.ts";
-
-        document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                showToast('{{ $toast['type'] }}', '{{ $toast['titre'] }}', '{{ $toast['message'] }}');
-            }, 400);
-        });
-    </script>
-@endif

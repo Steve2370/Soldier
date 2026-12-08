@@ -78,14 +78,14 @@ abstract class AuditTestCase extends TestCase
         ], $data), $key);
     }
 
-    protected function unlock(User $user, string $kek, ?string $privateKey = null): void
+    /**
+     * Session web connectée et coffre prouvé (comme après /deverrouiller).
+     * Les clés restent dans le « navigateur » du test : $kek et la clé privée
+     * ne sont jamais données au serveur.
+     */
+    protected function unlock(User $user, ?string $kek = null, ?string $privateKey = null): void
     {
-        static $fixturePrivateKey;
-        $fixturePrivateKey ??= app(RsaCryptoService::class)->genererPaireCles()['cle_privee'];
-        $privateKey ??= $fixturePrivateKey;
-        $this->actingAs($user)->withSession([
-            'crypto.kek' => base64_encode($kek), 'crypto.cle_privee' => $privateKey,
-        ]);
+        $this->actingAs($user)->withSession(['zk.preuve' => ['user' => $user->id, 'at' => now()->timestamp]]);
     }
 
     protected function share(User $owner, User $recipient, Coffre $vault, string $dataKey, array $attributes = []): array

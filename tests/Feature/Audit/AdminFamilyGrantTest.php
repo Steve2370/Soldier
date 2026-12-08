@@ -27,7 +27,7 @@ class AdminFamilyGrantTest extends AuditTestCase
         $this->assertDatabaseHas('activity_logs', ['user_id' => $admin->id, 'action' => 'famille_offerte']);
         $this->assertDatabaseCount('activity_logs', 1);
         $this->unlock($user->fresh(), random_bytes(32));
-        $this->get('/famille')->assertOk()->assertSee(route('famille.creer'), false);
+        $this->get('/famille')->assertOk()->assertSee('creerGroupe()', false);
         $this->get('/pricing')->assertSee('Votre accès Famille est offert')->assertDontSee('Gérer mon abonnement');
         $this->post('/pricing/checkout')->assertRedirect(route('famille.index'));
         $this->get('/pricing/portail')->assertRedirect(route('pricing'));

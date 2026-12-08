@@ -1,7 +1,43 @@
 import { randomPassword } from '../security/random'
+import { Vault } from '../vault/store'
+import { faviconFor } from '../vault/favicon'
+import { flashToast } from '../vault/flash'
+import { HttpError } from '../vault/http'
+import { buildContent, formInput, PayloadError } from '../vault/payload'
 
 export function creerService(initial: { type?: string, label?: string, url?: string } = {}) {
+    let vault: Vault | null = null
+
     return {
+        busy: false,
+        erreur: '' as string,
+
+        async init(): Promise<void> {
+            // Ouvre les clés dès l'affichage : un coffre verrouillé redemande le master password avant la saisie.
+            vault = await Vault.open({ migrate: false })
+        },
+
+        async enregistrer(event: Event): Promise<void> {
+            if (this.busy) return
+            const form = event.target as HTMLFormElement
+            const input = formInput(form)
+            this.erreur = ''
+            try {
+                const content = buildContent(this.type, input)
+                const coffreId = Number(input.coffre_id)
+                this.busy = true
+                vault ??= await Vault.open({ migrate: false })
+                const created = await vault.create(coffreId, this.type, content)
+                flashToast('success', 'Service ajouté', `« ${content.label} » a été chiffré et enregistré.`)
+                window.location.assign(created.famille ? '/famille' : '/dashboard')
+            } catch (error) {
+                this.busy = false
+                this.erreur = error instanceof PayloadError ? error.message
+                    : error instanceof HttpError ? error.firstMessage('Enregistrement impossible. Réessayez.')
+                    : 'Chiffrement impossible dans ce navigateur.'
+            }
+        },
+
         type: initial.type ?? 'login',
         label: initial.label ?? '',
         url: initial.url ?? '',
@@ -42,22 +78,7 @@ export function creerService(initial: { type?: string, label?: string, url?: str
         },
 
         mettreAJourFavicon(): void {
-            // Passe par notre propre proxy (/favicon) plutôt que d'appeler Google
-            // directement depuis le navigateur : sinon, chaque frappe révélerait
-            // à Google le domaine en cours de saisie (voir M3 de l'audit sécurité).
-            if (this.url) {
-                try {
-                    const domain = new URL(this.url).hostname
-                    this.faviconUrl = `/favicon?domain=${encodeURIComponent(domain)}`
-                    return
-                } catch {}
-            }
-            if (this.label && this.label.length > 1) {
-                const nom = this.label.toLowerCase().replace(/\s+/g, '')
-                this.faviconUrl = `/favicon?domain=${encodeURIComponent(nom + '.com')}`
-            } else {
-                this.faviconUrl = ''
-            }
+            this.faviconUrl = faviconFor(this.url)
         },
 
         genererMdp(): void {

@@ -99,14 +99,14 @@
                 </div>
 
                 <div x-show="showDesactiverEmail" x-transition style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
-                    <form method="POST" action="{{ route('settings.mfa.email.desactiver') }}">
+                    <form method="POST" action="{{ route('settings.mfa.email.desactiver') }}" data-zk-proof>
                         @csrf
                         <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 12px;">
                             Confirmez avec votre master password pour désactiver le MFA.
                         </p>
                         <div style="display: flex; gap: 8px; align-items: flex-start;">
                             <div style="flex: 1;">
-                                <input type="password" name="master_password"
+                                <input type="password" data-zk-master
                                        class="input @error('master_password') input-error @enderror"
                                        placeholder="Master password" autocomplete="off">
                                 @error('master_password') <p class="error-msg" style="margin-top: 4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p> @enderror
@@ -150,14 +150,14 @@
 
                 @if($mfaTotp?->actif)
                     <div x-show="showDesactiverTotp" x-transition style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
-                        <form method="POST" action="{{ route('settings.totp.desactiver') }}">
+                        <form method="POST" action="{{ route('settings.totp.desactiver') }}" data-zk-proof>
                             @csrf
                             <p style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 12px;">
                                 Confirmez avec votre master password pour désactiver l'Authenticator.
                             </p>
                             <div style="display: flex; gap: 8px; align-items: flex-start;">
                                 <div style="flex: 1;">
-                                    <input type="password" name="master_password"
+                                    <input type="password" data-zk-master
                                            class="input @error('master_password') input-error @enderror"
                                            placeholder="Master password" autocomplete="off">
                                     @error('master_password') <p class="error-msg" style="margin-top: 4px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p> @enderror
@@ -260,16 +260,15 @@
                     Changer le Master Password
                 </h3>
                 <p style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
-                    Seule la KEK sera re-chiffrée. Vos coffres et mots de passe <strong style="color: var(--text-secondary);">ne sont pas re-chiffrés</strong> — l'opération est instantanée.
+                    Tout se passe dans ce navigateur : une nouvelle KEK est créée, la clé privée et les clés de vos coffres sont rechiffrées. Le serveur ne voit ni l'ancien ni le nouveau master password. L'extension devra être rouverte.
                 </p>
 
-                <form method="POST" action="{{ route('settings.mot-de-passe') }}" x-data="{ show1: false, show2: false, show3: false }">
-                    @csrf
+                <form action="{{ route('settings.mot-de-passe') }}" data-zk-change-master x-data="{ show1: false, show2: false, show3: false }" novalidate>
 
                     <div style="margin-bottom: 14px;">
                         <label>Ancien Master Password</label>
                         <div style="position: relative;">
-                            <input :type="show1 ? 'text' : 'password'" name="ancien_master_password"
+                            <input :type="show1 ? 'text' : 'password'" data-zk-old
                                    class="input @error('ancien_master_password') input-error @enderror"
                                    placeholder="••••••••" autocomplete="off" style="padding-right: 44px;">
                             <button type="button" @click="show1 = !show1" class="eye-btn">
@@ -283,7 +282,7 @@
                     <div style="margin-bottom: 14px;">
                         <label>Nouveau Master Password</label>
                         <div style="position: relative;">
-                            <input :type="show2 ? 'text' : 'password'" name="nouveau_master_password"
+                            <input :type="show2 ? 'text' : 'password'" data-zk-new
                                    class="input" placeholder="••••••••" autocomplete="new-password" style="padding-right: 44px;">
                             <button type="button" @click="show2 = !show2" class="eye-btn">
                                 <svg x-show="!show2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -295,7 +294,7 @@
                     <div style="margin-bottom: 20px;">
                         <label>Confirmer le nouveau Master Password</label>
                         <div style="position: relative;">
-                            <input :type="show3 ? 'text' : 'password'" name="nouveau_master_password_confirmation"
+                            <input :type="show3 ? 'text' : 'password'" data-zk-confirm
                                    class="input" placeholder="••••••••" autocomplete="new-password" style="padding-right: 44px;">
                             <button type="button" @click="show3 = !show3" class="eye-btn">
                                 <svg x-show="!show3" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -304,6 +303,7 @@
                         </div>
                     </div>
 
+                    <p class="error-msg" role="alert" data-zk-error hidden style="margin-bottom: 12px;"></p>
                     <button type="submit" class="btn-primary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         Changer le Master Password
@@ -312,6 +312,18 @@
             </div>
         </div>
 
+
+        <div x-show="onglet === 'securite'" x-data="iconesSites()" class="card" style="margin-top: 14px;">
+            <label style="display: flex; align-items: flex-start; gap: 12px; cursor: pointer;">
+                <input type="checkbox" x-model="actif" @change="basculer()" style="width: 18px; height: 18px; accent-color: var(--neon); margin-top: 2px;">
+                <span>
+                    <span style="display: block; font-size: 0.9rem; color: var(--text-primary);">Afficher les icônes des sites</span>
+                    <span style="display: block; font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin-top: 4px;">
+                        Vos URL sont chiffrées. Afficher une icône oblige ce navigateur à demander le domaine au serveur, qui l'apprend alors (sans le conserver). Désactivé par défaut ; réglage propre à ce navigateur.
+                    </span>
+                </span>
+            </label>
+        </div>
 
         <div x-show="onglet === 'compte'" x-transition>
 

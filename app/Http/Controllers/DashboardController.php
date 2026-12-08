@@ -2,247 +2,50 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\SessionHelper;
-use App\Http\Requests\StoreElementRequest;
-use App\Models\Coffre;
 use App\Models\ElementCoffre;
 use App\Models\FamilyGroup;
-use App\Models\ShareCoffre;
 use App\Models\User;
-use App\Services\Coffre\CleManagementService;
-use App\Services\Coffre\CoffreService;
-use App\Services\Crypto\Contracts\CryptoAsymmetricInterface;
-use App\Services\Logs\ActivityLogService;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
+/**
+ * Pages du coffre. Le serveur ne rend que la structure : le navigateur récupère
+ * les données chiffrées (/coffre/donnees), les déchiffre avec ses clés locales et
+ * remplit la page. Seuls le type, le favori et le coffre d'un élément sont connus ici.
+ */
 class DashboardController extends Controller
 {
-    public function __construct(
-        private readonly CoffreService $coffreService,
-        private readonly CleManagementService $cleManagement,
-        private readonly CryptoAsymmetricInterface $asymmetric,
-    ) {}
-
-    /**
-     * @throws \SodiumException
-     */
     public function index(): View
     {
-        $user = auth()->user();
-        $kek = SessionHelper::obtenirKek();
-
-        if ($kek === null) {
-            return view('dashboard.index', ['services' => collect()]);
-        }
-
-        $familyCoffreId = FamilyGroup::where('owner_id', $user->id)->value('coffre_id');
-
-        $familyCoffreIdsRecus = FamilyGroup::whereHas('members', function ($q) use ($user) {
-            $q->where('user_id', $user->id);
-        })->pluck('coffre_id')->filter()->toArray();
-
-        $coffres = $user->coffres()
-            ->withCount('elements')
-            ->when($familyCoffreId, fn ($q) => $q->where('id', '!=', $familyCoffreId))
-            ->get();
-
-        $services = $coffres->map(function (Coffre $coffre) use ($kek, $user) {
-            try {
-                $dataKey = $this->cleManagement->dechiffrerDataKeyCoffre($coffre->data_key_encrypted, $kek);
-                $elements = $this->coffreService->listerElements($coffre, $dataKey);
-                sodium_memzero($dataKey);
-
-                return ['coffre' => $coffre, 'elements' => $elements, 'partage' => false];
-            } catch (\Exception $e) {
-                \Log::warning('Échec déchiffrement coffre personnel — possible manipulation de données', [
-                    'user_id' => $user->id, 'coffre_id' => $coffre->id, 'exception' => $e->getMessage(),
-                ]);
-                session()->flash('security_alert', true);
-
-                return null;
-            }
-        })->filter();
-
-        $partages = $user->sharesRecus()
-            ->actifs()
-            ->when(! empty($familyCoffreIdsRecus), fn ($q) => $q->whereNotIn('coffre_id', $familyCoffreIdsRecus))
-            ->when($familyCoffreId, fn ($q) => $q->where('coffre_id', '!=', $familyCoffreId))
-            ->with('coffre')
-            ->get();
-
-        $servicesPartages = $partages->map(function ($share) use ($user) {
-            try {
-                $clePrivee = SessionHelper::obtenirClePrivee();
-                $dataKey = $this->asymmetric->decrypterAvecClePrivee($share->data_key_destinataire_encrypted, $clePrivee);
-                $elementIds = $share->element_ids;
-                $elements = $this->coffreService->listerElements($share->coffre, $dataKey, $elementIds);
-                sodium_memzero($dataKey);
-
-                return [
-                    'coffre' => $share->coffre,
-                    'elements' => $elements,
-                    'partage' => true,
-                    'permission' => $share->permission,
-                    'proprietaire' => $share->proprietaire->name,
-                ];
-            } catch (\Exception $e) {
-                \Log::warning('Échec déchiffrement service partagé — possible manipulation de données', [
-                    'user_id' => $user->id, 'share_id' => $share->id ?? null, 'exception' => $e->getMessage(),
-                ]);
-                session()->flash('security_alert', true);
-
-                return null;
-            }
-        })->filter();
-
-        $services = $services->concat($servicesPartages);
-        sodium_memzero($kek);
-
-        return view('dashboard.index', compact('services'));
+        return view('dashboard.index');
     }
 
-    public function creer(): View
+    public function creer(Request $request): View
     {
-        $user = auth()->user();
+        /** @var User $user */
+        $user = $request->user();
         $familyCoffreId = FamilyGroup::where('owner_id', $user->id)->value('coffre_id');
         $coffres = $user->coffres()->get(['id', 'nom']);
 
         return view('dashboard.creer', compact('coffres', 'familyCoffreId'));
     }
 
-    /**
-     * @throws \SodiumException
-     */
-    public function stocker(StoreElementRequest $request): RedirectResponse
+    public function afficher(Request $request, ElementCoffre $element): View
     {
-        $user = auth()->user();
-        $kek = SessionHelper::obtenirKek();
+        Gate::authorize('view', $element);
 
-        $familyCoffreId = FamilyGroup::where('owner_id', $user->id)->value('coffre_id');
-
-        if ($request->coffre_id) {
-            $coffre = $user->coffres()->findOrFail($request->coffre_id);
-        } else {
-            $coffre = $user->coffres()
-                ->when($familyCoffreId, fn ($q) => $q->where('id', '!=', $familyCoffreId))
-                ->first()
-                ?? $this->coffreService->creerCoffre($user, ['nom' => 'Mon coffre', 'couleur' => '#03A63C'], $kek);
-        }
-
-        $dataKey = $this->cleManagement->dechiffrerDataKeyCoffre($coffre->data_key_encrypted, $kek);
-        $faviconUrl = $this->coffreService->resoudreFavicon($request->validated('url') ?? '', $request->validated('label') ?? '');
-
-        $this->coffreService->ajouterElement($coffre, array_merge($request->validated(), ['favicon_url' => $faviconUrl]), $dataKey);
-
-        sodium_memzero($dataKey);
-        sodium_memzero($kek);
-
-        ActivityLogService::log('service_cree', 'Service créé : '.$request->validated('label'));
-
-        if ($familyCoffreId && $coffre->id == $familyCoffreId) {
-            return redirect()->route('famille.index')->with('toast', [
-                'type' => 'success', 'titre' => 'Service ajouté', 'message' => "« {$request->validated('label')} » ajouté au coffre Famille.",
-            ]);
-        }
-
-        return redirect()->route('dashboard')->with('toast', [
-            'type' => 'success', 'titre' => 'Service ajouté', 'message' => "« {$request->validated('label')} » a été enregistré.",
+        return view('dashboard.afficher', [
+            'element' => $element,
+            'peutModifier' => Gate::allows('update', $element),
+            'peutSupprimer' => Gate::allows('delete', $element),
         ]);
     }
 
-    /**
-     * @throws \SodiumException
-     */
-    public function afficher(ElementCoffre $element): View
-    {
-        $this->verifierAcces($element);
-        $user = auth()->user();
-        $dataKey = $this->obtenirDataKey($element, $user);
-        $donnees = $this->coffreService->lireElement($element, $dataKey);
-        sodium_memzero($dataKey);
-
-        return view('dashboard.afficher', compact('element', 'donnees'));
-    }
-
-    /**
-     * @throws \SodiumException
-     */
     public function modifier(ElementCoffre $element): View
     {
-        $this->verifierAcces($element, true);
-        $user = auth()->user();
-        $dataKey = $this->obtenirDataKey($element, $user);
-        $donnees = $this->coffreService->lireElement($element, $dataKey);
-        sodium_memzero($dataKey);
+        Gate::authorize('update', $element);
 
-        return view('dashboard.modifier', compact('element', 'donnees'));
-    }
-
-    /**
-     * @throws \SodiumException
-     */
-    public function mettreAJour(StoreElementRequest $request, ElementCoffre $element): RedirectResponse
-    {
-        $this->verifierAcces($element, true);
-        $user = auth()->user();
-        $dataKey = $this->obtenirDataKey($element, $user);
-
-        $faviconUrl = $this->coffreService->resoudreFavicon($request->validated('url') ?? '');
-        $this->coffreService->mettreAJourElement($element, array_merge($request->validated(), ['favicon_url' => $faviconUrl]), $dataKey);
-        sodium_memzero($dataKey);
-
-        ActivityLogService::log('service_modifie', 'Service modifié : '.$request->validated('label'));
-
-        return redirect()->route('dashboard')->with('toast', [
-            'type' => 'success', 'titre' => 'Service mis à jour', 'message' => "« {$request->validated('label')} » a été modifié.",
-        ]);
-    }
-
-    public function supprimer(ElementCoffre $element): RedirectResponse
-    {
-        $this->verifierAcces($element, true);
-        $label = $element->label;
-        $this->coffreService->supprimerElement($element);
-
-        ActivityLogService::log('service_supprime', 'Service supprimé : '.$label);
-
-        return redirect()->route('dashboard')->with('toast', [
-            'type' => 'warning', 'titre' => 'Service supprimé', 'message' => "« {$label} » a été supprimé.",
-        ]);
-    }
-
-    public function toggleFavori(ElementCoffre $element): JsonResponse
-    {
-        $this->verifierAcces($element, true);
-        $favori = $this->coffreService->toggleFavori($element);
-
-        return response()->json(['favori' => $favori]);
-    }
-
-    private function obtenirDataKey(ElementCoffre $element, User $user): string
-    {
-        if ($element->coffre->user_id === $user->id) {
-            $kek = SessionHelper::obtenirKek();
-            $dataKey = $this->cleManagement->dechiffrerDataKeyCoffre($element->coffre->data_key_encrypted, $kek);
-            sodium_memzero($kek);
-
-            return $dataKey;
-        }
-        $share = ShareCoffre::where('coffre_id', $element->coffre->id)
-            ->where('destinataire_id', $user->id)
-            ->actifs()
-            ->pourElement($element->id)
-            ->firstOrFail();
-        $clePrivee = SessionHelper::obtenirClePrivee();
-
-        return $this->asymmetric->decrypterAvecClePrivee($share->data_key_destinataire_encrypted, $clePrivee);
-    }
-
-    private function verifierAcces(ElementCoffre $element, bool $ecriture = false): void
-    {
-        Gate::authorize($ecriture ? 'update' : 'view', $element);
+        return view('dashboard.modifier', ['element' => $element]);
     }
 }

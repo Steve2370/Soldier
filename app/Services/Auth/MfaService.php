@@ -149,12 +149,8 @@ class MfaService
             return false;
         }
 
-        // La KEK ne sert plus qu'à migrer un ancien secret chiffré avec elle (TotpSecretStore).
-        $kek = SessionHelper::obtenirKek() ?? SessionHelper::obtenirMfaPendante()['kek'] ?? null;
-        $secret = $this->totpSecrets->reveal($mfa, $kek);
-        if ($kek !== null) {
-            sodium_memzero($kek);
-        }
+        // Le serveur ne détient plus la KEK : seul le secret scellé avec APP_KEY est lisible.
+        $secret = $this->totpSecrets->reveal($mfa, null);
         if ($secret === null) {
             return false;
         }

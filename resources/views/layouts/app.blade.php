@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+        <meta name="soldier-user" content="{{ auth()->id() }}">
+    @endauth
+    @if(in_array('vault.unlocked', request()->route()?->gatherMiddleware() ?? [], true))
+        <meta name="soldier-vault-page" content="1">
+    @endif
     <meta name="theme-color" content="#02050a">
     <title>@yield('title', 'Soldier') Password Manager</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=999">
@@ -121,7 +127,7 @@
                     <div class="s-mono" style="font-size: 0.68rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;">{{ auth()->user()->email }}</div>
                 </div>
             </div>
-            <form method="POST" action="{{ route('deconnexion') }}">
+            <form method="POST" action="{{ route('deconnexion') }}" data-zk-logout>
                 @csrf
                 <button type="submit" class="btn-secondary" style="width: 100%; min-height: 40px; font-size: 0.75rem;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -135,15 +141,12 @@
 <main class="{{ Auth::check() ? 'main-content' : '' }}">
     @auth
         <div class="app-topbar">
-            <span class="s-chip s-chip-ok"><span class="s-dot" aria-hidden="true"></span>Coffre déverrouillé</span>
-            <span class="s-session-label">Verrouillage auto <b id="s-session-left">60:00</b></span>
-            <form method="POST" action="{{ route('deconnexion') }}">
-                @csrf
-                <button type="submit" class="btn-secondary" style="min-height: 38px; padding: 0 14px; font-size: 0.72rem;" title="Verrouiller le coffre et se déconnecter">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                    Verrouiller
-                </button>
-            </form>
+            <span class="s-chip s-chip-ok" data-zk-status><span class="s-dot" aria-hidden="true"></span><span data-zk-status-text>Coffre déverrouillé</span></span>
+            <span class="s-session-label">Verrouillage auto <b id="s-session-left">15:00</b></span>
+            <button type="button" data-zk-lock class="btn-secondary" style="min-height: 38px; padding: 0 14px; font-size: 0.72rem;" title="Effacer les clés de ce navigateur ; le master password sera redemandé">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                Verrouiller
+            </button>
         </div>
         <div class="s-session-bar" aria-hidden="true" style="margin-bottom: 30px;"><span id="s-session-bar"></span></div>
     @endauth
@@ -215,85 +218,6 @@
     function showToast(type, titre, message = '', duration = 5000) {
         window.dispatchEvent(new CustomEvent('toast', { detail: { type, titre, message, duration } }));
     }
-</script>
-
-<div id="session-warning" style="display:none; position:fixed; inset:0; background:rgba(2,5,10,0.8); backdrop-filter: blur(6px); z-index:9999; align-items:center; justify-content:center;">
-    <div class="card s-orbit-border" style="padding:34px; max-width:420px; width:90%; text-align:center; border-radius: 16px; border-color: transparent;">
-        <div style="width:60px; height:60px; border-radius:16px; background:rgba(242,181,68,0.1); border:1px solid rgba(242,181,68,0.4); display:flex; align-items:center; justify-content:center; margin:0 auto 20px; box-shadow: 0 0 24px rgba(242,181,68,.25);">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f2b544" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        </div>
-        <h2 style="color:#fff; font-size:1.1rem; font-weight: 400; margin-bottom:10px;">Session sur le point d'expirer</h2>
-        <p style="color:var(--text-muted); font-size:0.85rem; line-height: 1.6; margin-bottom:24px;">Vous serez déconnecté dans <span id="countdown" class="s-mono" style="color:#f2b544;">2:00</span> en raison d'inactivité.</p>
-        <button onclick="resetSessionTimer()" class="btn-primary" style="width:100%;">
-            Rester connecté
-        </button>
-    </div>
-</div>
-
-<script>
-    (function() {
-        const TIMEOUT = 60 * 60 * 1000;
-        const WARNING = 2 * 60 * 1000;
-        let warningTimer, logoutTimer, countdownInterval;
-        let countdownSec = 120;
-        let deadline = Date.now() + TIMEOUT;
-
-        function resetSessionTimer() {
-            clearTimeout(warningTimer);
-            clearTimeout(logoutTimer);
-            clearInterval(countdownInterval);
-            document.getElementById('session-warning').style.display = 'none';
-            countdownSec = 120;
-            deadline = Date.now() + TIMEOUT;
-            warningTimer = setTimeout(showWarning, TIMEOUT - WARNING);
-            logoutTimer = setTimeout(doLogout, TIMEOUT);
-        }
-
-        function showWarning() {
-            countdownSec = 120;
-            document.getElementById('session-warning').style.display = 'flex';
-            countdownInterval = setInterval(() => {
-                countdownSec--;
-                const m = Math.floor(countdownSec / 60).toString().padStart(1,'0');
-                const s = (countdownSec % 60).toString().padStart(2,'0');
-                document.getElementById('countdown').textContent = m + ':' + s;
-                if (countdownSec <= 0) clearInterval(countdownInterval);
-            }, 1000);
-        }
-
-        function doLogout() {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '{{ route("deconnexion") }}';
-            const csrf = document.createElement('input');
-            csrf.type = 'hidden';
-            csrf.name = '_token';
-            csrf.value = '{{ csrf_token() }}';
-            form.appendChild(csrf);
-            document.body.appendChild(form);
-            form.submit();
-        }
-
-        function paintSessionIndicator() {
-            const left = Math.max(0, deadline - Date.now());
-            const label = document.getElementById('s-session-left');
-            const bar = document.getElementById('s-session-bar');
-            if (label) {
-                const total = Math.floor(left / 1000);
-                label.textContent = Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
-            }
-            if (bar) bar.style.transform = 'scaleX(' + (left / TIMEOUT).toFixed(4) + ')';
-        }
-
-        window.resetSessionTimer = resetSessionTimer;
-        ['mousemove','mousedown','keydown','touchstart','scroll','click'].forEach(ev => {
-            document.addEventListener(ev, resetSessionTimer, { passive: true });
-        });
-
-        resetSessionTimer();
-        paintSessionIndicator();
-        setInterval(paintSessionIndicator, 1000);
-    })();
 </script>
 
 @stack('scripts')

@@ -18,31 +18,25 @@
                     <p style="color: var(--text-muted); font-size: 0.85rem;">Votre coffre chiffré en 30 secondes</p>
                 </div>
 
-                <form method="POST" action="{{ route('inscription.post') }}">
+                <form method="POST" action="{{ route('inscription.post') }}" @submit.prevent="soumettre($event)" novalidate>
                     @csrf
 
                     <div style="margin-bottom: 16px;">
                         <label for="name">Nom complet</label>
                         <input type="text" id="name" name="name"
-                               class="input @error('name') input-error @enderror"
-                               value="{{ old('name') }}"
+                               class="input" :class="erreurs.name && 'input-error'"
                                placeholder="Livaï Ackerman"
                                autocomplete="name" autofocus>
-                        @error('name')
-                        <p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>
-                        @enderror
+                        <p class="error-msg" x-show="erreurs.name" x-cloak x-text="erreurs.name"></p>
                     </div>
 
                     <div style="margin-bottom: 16px;">
                         <label for="email">Adresse email</label>
                         <input type="email" id="email" name="email"
-                               class="input @error('email') input-error @enderror"
-                               value="{{ old('email') }}"
+                               class="input" :class="erreurs.email && 'input-error'"
                                placeholder="sergent@soldier.com"
                                autocomplete="email">
-                        @error('email')
-                        <p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>
-                        @enderror
+                        <p class="error-msg" x-show="erreurs.email" x-cloak x-text="erreurs.email"></p>
                     </div>
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px;">
@@ -50,7 +44,7 @@
                             <label for="password">Mot de passe</label>
                             <div style="position: relative;">
                                 <input :type="showPass ? 'text' : 'password'" id="password" name="password"
-                                       class="input @error('password') input-error @enderror"
+                                       class="input" :class="erreurs.password && 'input-error'"
                                        placeholder="••••••••" autocomplete="new-password"
                                        style="padding-right: 48px;">
                                 <button type="button" @click="showPass = !showPass" class="eye-btn" aria-label="Afficher ou masquer le mot de passe">
@@ -58,9 +52,7 @@
                                     <svg x-show="showPass" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                                 </button>
                             </div>
-                            @error('password')
-                            <p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>
-                            @enderror
+                            <p class="error-msg" x-show="erreurs.password" x-cloak x-text="erreurs.password"></p>
                         </div>
 
                         <div>
@@ -86,8 +78,8 @@
                         <div style="position: relative;">
                             <input
                                 :type="showMaster ? 'text' : 'password'"
-                                id="master_password" name="master_password"
-                                class="input @error('master_password') input-error @enderror"
+                                id="master_password"
+                                class="input" :class="erreurs.master_password && 'input-error'"
                                 placeholder="••••••••" autocomplete="off"
                                 style="padding-right: 48px; border-color: rgba(61,245,192,0.35);"
                                 x-model="masterPassword"
@@ -98,9 +90,15 @@
                                 <svg x-show="showMaster" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                             </button>
                         </div>
-                        @error('master_password')
-                        <p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>
-                        @enderror
+                        <p class="error-msg" x-show="erreurs.master_password" x-cloak x-text="erreurs.master_password"></p>
+                        <div style="margin-top: 12px;">
+                            <label for="master_password_confirmation">Confirmer le master password</label>
+                            <input :type="showMaster ? 'text' : 'password'" id="master_password_confirmation" class="input"
+                                   :class="erreurs.master_password_confirmation && 'input-error'"
+                                   placeholder="••••••••" autocomplete="off" x-model="masterConfirmation"
+                                   style="border-color: rgba(61,245,192,0.35);">
+                            <p class="error-msg" x-show="erreurs.master_password_confirmation" x-cloak x-text="erreurs.master_password_confirmation"></p>
+                        </div>
 
                         <div x-show="masterPassword.length > 0" style="margin-top: 12px;" x-transition>
                             <div style="display: flex; gap: 4px; height: 5px; margin-bottom: 8px;">
@@ -120,12 +118,13 @@
                         <div style="display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: rgba(40,28,8,0.6); border: 1px solid rgba(242,181,68,0.35);">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c870" stroke-width="2" style="flex-shrink:0; margin-top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                             <p style="font-size: 0.75rem; color: #e9d9b4; margin: 0; line-height: 1.6;">
-                                Le master password n'est pas stocké en clair. Il protège les clés de votre coffre ; si vous le perdez, les données sont irrécupérables.
+                                Le master password ne quitte jamais ce navigateur : vos clés y sont générées et chiffrées avant l'envoi. Si vous le perdez, personne (pas même Soldier) ne peut récupérer vos données.
                             </p>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-primary" style="width: 100%; min-height: 50px;" onclick="this.disabled=true; this.closest('form').submit();">
+                    <p class="s-mono" x-show="busy" x-cloak x-text="etape" style="font-size: 0.75rem; color: var(--neon-soft); margin-bottom: 10px;"></p>
+                    <button type="submit" class="btn-primary" style="width: 100%; min-height: 50px;" :disabled="busy">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/>
                         </svg>
@@ -166,38 +165,4 @@
         </div>
     </div>
 
-    @push('scripts')
-        <script>
-            function inscriptionForm() {
-                return {
-                    masterPassword: '',
-                    showPass: false,
-                    showPassConfirm: false,
-                    showMaster: false,
-                    entropie: 0,
-                    forceSegments: 0,
-                    forceLabel: '',
-                    forceColor: '#16283a',
-                    conseil: '',
-
-                    calculerEntropie() {
-                        const mdp = this.masterPassword;
-                        let alphabet = 0;
-                        if (/[a-z]/.test(mdp)) alphabet += 26;
-                        if (/[A-Z]/.test(mdp)) alphabet += 26;
-                        if (/[0-9]/.test(mdp)) alphabet += 10;
-                        if (/[^a-zA-Z0-9]/.test(mdp)) alphabet += 32;
-                        this.entropie = alphabet > 0 ? Math.round(mdp.length * Math.log2(alphabet)) : 0;
-
-                        if (this.entropie === 0) { this.forceSegments = 0; this.forceLabel = ''; this.forceColor = '#16283a'; this.conseil = ''; }
-                        else if (this.entropie < 40) { this.forceSegments = 1; this.forceLabel = 'Très faible'; this.forceColor = '#ff5a64'; this.conseil = 'Ajoutez des majuscules, chiffres et symboles.'; }
-                        else if (this.entropie < 60) { this.forceSegments = 2; this.forceLabel = 'Faible'; this.forceColor = '#ff8a50'; this.conseil = 'Allongez votre master password.'; }
-                        else if (this.entropie < 80) { this.forceSegments = 3; this.forceLabel = 'Moyen'; this.forceColor = '#f2b544'; this.conseil = 'Bon début, visez plus de 80 bits.'; }
-                        else if (this.entropie < 100) { this.forceSegments = 4; this.forceLabel = 'Fort'; this.forceColor = '#4fc3f7'; this.conseil = 'Quelques caractères de plus pour "Très fort".'; }
-                        else { this.forceSegments = 5; this.forceLabel = 'Très fort ✓'; this.forceColor = '#3df5c0'; this.conseil = 'Excellent ! Cryptographiquement solide.'; }
-                    }
-                }
-            }
-        </script>
-    @endpush
 @endsection

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Vault\ClientCryptoRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
 
@@ -29,7 +30,12 @@ class InscriptionRequest extends FormRequest
                 }
             }],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'master_password' => ['required', 'string', 'min:8'],
+            // Le master password ne quitte pas le navigateur : seules les clés qu'il
+            // y a générées (chiffrées) et le jeton d'autorisation sont envoyés.
+            ...ClientCryptoRules::accountKeys('cles'),
+            ...ClientCryptoRules::envelopeV1('coffre.data_key_encrypted', 44),
+            ...ClientCryptoRules::authToken(),
+            'master_password' => ['prohibited'],
         ];
     }
 
@@ -44,7 +50,6 @@ class InscriptionRequest extends FormRequest
             'password.required' => 'Le mot de passe est obligatoire.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
-            'master_password.required' => 'Le master password doit contenir au moins 8 caractères.',
         ];
     }
 }

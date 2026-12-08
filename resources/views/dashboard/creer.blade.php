@@ -2,7 +2,7 @@
 @section('title', 'Nouveau service')
 
 @section('content')
-    <div style="max-width: 1100px;" x-data="creerService(@js(['type' => old('type', 'login'), 'label' => old('label', ''), 'url' => old('url', '')]))">
+    <div style="max-width: 1100px;" x-data="creerService(@js(['type' => request('type', 'login')]))">
 
         <a href="{{ route('dashboard') }}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; color: var(--text-muted); text-decoration: none; margin-bottom: 14px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -19,7 +19,7 @@
 
         <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
         <div class="card s-hud" style="flex: 999 1 560px; min-width: 0;">
-            <form method="POST" action="{{ route('services.stocker') }}">
+            <form @submit.prevent="enregistrer($event)" novalidate>
                 @csrf
 
                 @if(isset($coffres) && $coffres->count() > 1)
@@ -269,9 +269,10 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         Annuler
                     </a>
-                    <button type="submit" class="btn-primary">
+                    <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="flex-basis: 100%; text-align: right;"></p>
+                    <button type="submit" class="btn-primary" :disabled="busy">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                        Sauvegarder
+                        <span x-text="busy ? 'Chiffrement…' : 'Sauvegarder'">Sauvegarder</span>
                     </button>
                 </div>
             </form>

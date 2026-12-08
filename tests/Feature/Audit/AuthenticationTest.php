@@ -10,44 +10,48 @@ use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Mockery;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LegacySchemaAuditTestCase;
 
+/**
+ * Connexion zero-knowledge : le site vérifie le mot de passe du COMPTE et le MFA,
+ * puis envoie vers /deverrouiller. Le master password n'est jamais envoyé.
+ */
 class AuthenticationTest extends LegacySchemaAuditTestCase
 {
-    public function test_password_login_unlocks_the_vault(): void
-    {
-        [$user, $keys] = $this->registeredUser();
-        $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ])->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($user);
-        self::assertSame($keys['kek'], SessionHelper::obtenirKek());
-    }
-
-    public static function wrongCredentials(): array
-    {
-        return [['password'], ['master_password']];
-    }
-
-    #[DataProvider('wrongCredentials')]
-    public function test_wrong_credential_leaves_user_logged_out(string $field): void
+    public function test_account_password_login_leads_to_the_unlock_page_without_any_key(): void
     {
         [$user] = $this->registeredUser();
-        $this->withSession(['login_email' => $user->email])->post('/connexion/password', array_merge([
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
+            'password' => self::PASSWORD,
+        ])->assertRedirect(route('coffre.deverrouiller'));
+        $this->assertAuthenticatedAs($user);
+        self::assertNull(session('zk.preuve'));
+        self::assertEmpty(array_filter(array_keys(session()->all()), fn ($k) => str_starts_with($k, 'crypto')));
+    }
+
+    public function test_the_master_password_is_refused_if_sent(): void
+    {
+        [$user] = $this->registeredUser();
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
             'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ], [$field => 'incorrect-value']))->assertSessionHasErrors($field);
+        ])->assertSessionHasErrors('master_password');
         $this->assertGuest();
-        self::assertNull(SessionHelper::obtenirKek());
+    }
+
+    public function test_wrong_account_password_leaves_user_logged_out(): void
+    {
+        [$user] = $this->registeredUser();
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
+            'password' => 'incorrect-value',
+        ])->assertSessionHasErrors('password');
+        $this->assertGuest();
     }
 
     public function test_new_account_can_log_in_with_an_uppercase_email(): void
     {
         [$user] = $this->registeredUser(['email' => 'MixedCase@Example.test']);
         $this->post('/connexion', ['email' => $user->email])->assertRedirect(route('connexion.password'));
-        $this->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ])->assertRedirect(route('dashboard'));
+        $this->post('/connexion/password', ['password' => self::PASSWORD])->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticatedAs($user);
     }
 
@@ -56,8 +60,8 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Synthetic provider outage'));
         $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ])->assertRedirect(route('dashboard'));
+            'password' => self::PASSWORD,
+        ])->assertRedirect(route('coffre.deverrouiller'));
     }
 
     public function test_email_mfa_requires_valid_code_and_consumes_it(): void
@@ -65,37 +69,66 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         $user->mfa()->create(['type' => 'email', 'actif' => true]);
         $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
+            'password' => self::PASSWORD,
         ])->assertRedirect(route('mfa.verify'));
         $this->assertGuest();
-        self::assertNull(SessionHelper::obtenirKek());
-        $code = Mail::sent(CodeMfaMail::class)->sole()->code;
-        $this->post('/verification-mfa', ['code' => $code])->assertRedirect(route('dashboard'));
+        $this->post('/verification-mfa', ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->assertGuest();
+
+        $code = Mail::sent(CodeMfaMail::class)->last()->code;
+        $this->post('/verification-mfa', ['code' => $code])->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticatedAs($user);
         self::assertTrue(SessionHelper::mfaVerifie());
         self::assertNull($user->mfa()->first()->code_hash);
-        self::assertNull(SessionHelper::obtenirMfaPendante());
+        self::assertNull(SessionHelper::obtenirMfaUserIdPending());
     }
 
-    public function test_oauth_unlock_sends_the_email_mfa_challenge(): void
+    public function test_mfa_challenge_expires_after_ten_minutes(): void
+    {
+        [$user] = $this->registeredUser();
+        $user->mfa()->create(['type' => 'email', 'actif' => true]);
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', ['password' => self::PASSWORD]);
+        $code = Mail::sent(CodeMfaMail::class)->last()->code;
+        $this->travel(11)->minutes();
+        $this->post('/verification-mfa', ['code' => $code])->assertRedirect(route('connexion'));
+        $this->assertGuest();
+    }
+
+    public function test_totp_is_preferred_over_email_on_the_website(): void
+    {
+        [$user] = $this->registeredUser();
+        $user->mfa()->create(['type' => 'email', 'actif' => true]);
+        $user->mfa()->create(['type' => 'totp', 'actif' => true]);
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', ['password' => self::PASSWORD])
+            ->assertRedirect(route('mfa.verify'));
+        self::assertSame('totp', SessionHelper::typeMfaPending());
+        Mail::assertNotSent(CodeMfaMail::class);
+    }
+
+    public function test_oauth_login_with_mfa_is_not_authenticated_before_the_code(): void
     {
         [$user] = $this->registeredUser(['oauth_provider' => 'google', 'oauth_id' => 'audit-google']);
         $user->mfa()->create(['type' => 'email', 'actif' => true]);
-        $this->actingAs($user)->withSession(['oauth_login' => true])->post('/oauth/master-password', [
-            'master_password' => self::MASTER,
-        ])->assertRedirect(route('mfa.verify'));
-        Mail::assertSent(CodeMfaMail::class);
-        self::assertNotNull($user->mfa()->first()->code_hash);
+        $this->mockGoogle($user->email, 'audit-google');
+
+        $this->get('/auth/google/callback')->assertRedirect(route('mfa.verify'));
+        $this->assertGuest();
+        $this->get('/dashboard')->assertRedirect();
+        $this->assertGuest();
+
+        // La page demandée avant la connexion est retrouvée après le déverrouillage.
+        $code = Mail::sent(CodeMfaMail::class)->last()->code;
+        $this->post('/verification-mfa', ['code' => $code])->assertRedirect(route('coffre.deverrouiller', ['retour' => '/dashboard']));
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_recovery_code_is_accepted_by_the_mfa_form(): void
     {
-        [$user, $keys] = $this->registeredUser();
+        [$user] = $this->registeredUser();
         $user->mfa()->create(['type' => 'totp', 'actif' => true]);
         $codes = app(MfaService::class)->genererCodesRecuperation($user);
-        SessionHelper::stockerMfaPendante($keys['kek'], $keys['cle_privee'], 'totp');
-        SessionHelper::mfaUserIdPending($user->id);
-        $this->post('/verification-mfa', ['code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect(route('dashboard'));
+        SessionHelper::stockerMfaPendante($user->id, 'totp');
+        $this->post('/verification-mfa', ['code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticatedAs($user);
     }
 
@@ -104,9 +137,7 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         $user->mfa()->create(['type' => 'email', 'actif' => true]);
         Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Synthetic provider outage'));
-        $this->withSession(['login_email' => $user->email])->post('/connexion/password', [
-            'password' => self::PASSWORD, 'master_password' => self::MASTER,
-        ]);
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', ['password' => self::PASSWORD]);
         $this->assertGuest();
     }
 
@@ -126,12 +157,7 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
     public function test_google_does_not_link_an_existing_local_account(): void
     {
         $user = $this->user();
-        $oauth = (new OAuthUser)->setRaw(['email_verified' => true])->map([
-            'id' => 'google-existing-id', 'email' => $user->email, 'name' => 'Existing',
-        ]);
-        $provider = Mockery::mock();
-        $provider->shouldReceive('user')->once()->andReturn($oauth);
-        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+        $this->mockGoogle($user->email, 'google-existing-id');
         $this->get('/auth/google/callback')->assertRedirect(route('connexion'))->assertSessionHasErrors('email');
         self::assertNull($user->fresh()->oauth_provider);
         $this->assertGuest();
@@ -149,21 +175,28 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
     {
         $this->withSession(['login_email' => 'unknown@example.test']);
         for ($i = 0; $i < 5; $i++) {
-            $this->post('/connexion/password', ['password' => 'wrong', 'master_password' => 'wrong'])->assertRedirect();
+            $this->post('/connexion/password', ['password' => 'wrong'])->assertRedirect();
         }
-        $this->post('/connexion/password', ['password' => 'wrong', 'master_password' => 'wrong'])->assertStatus(429);
+        $this->post('/connexion/password', ['password' => 'wrong'])->assertStatus(429);
     }
 
-    public function test_logout_removes_all_key_material_and_mfa_state(): void
+    public function test_logout_forgets_the_vault_proof_and_mfa_state(): void
     {
-        $this->unlock($this->user(), random_bytes(32));
+        $this->unlock($this->user());
         SessionHelper::marquerMfaVerifie();
-        SessionHelper::stockerMfaPendante(random_bytes(32), 'pending-key', 'email');
+        SessionHelper::stockerMfaPendante(123, 'email');
         $this->post('/deconnexion')->assertRedirect(route('connexion'));
         $this->assertGuest();
-        self::assertNull(SessionHelper::obtenirKek());
-        self::assertNull(SessionHelper::obtenirClePrivee());
-        self::assertNull(SessionHelper::obtenirMfaPendante());
+        self::assertNull(session('zk.preuve'));
+        self::assertNull(SessionHelper::obtenirMfaUserIdPending());
         self::assertFalse(SessionHelper::mfaVerifie());
+    }
+
+    private function mockGoogle(string $email, string $id): void
+    {
+        $oauth = (new OAuthUser)->setRaw(['email_verified' => true])->map(['id' => $id, 'email' => $email, 'name' => 'Audit']);
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->andReturn($oauth);
+        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
     }
 }

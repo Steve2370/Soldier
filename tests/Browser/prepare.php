@@ -5,11 +5,10 @@ use App\Models\FamilyMember;
 use App\Models\InvitationPartage;
 use App\Models\User;
 use App\Services\Auth\UserRegistrationService;
-use App\Services\Coffre\CleManagementService;
-use App\Services\Coffre\CoffreService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\URL;
+use Tests\Support\BrowserClient;
 
 // This helper is only allowed to operate on the disposable browser-test database.
 $directory = getenv('SOLDIER_E2E_DIRECTORY');
@@ -45,34 +44,26 @@ if (($argv[1] ?? '') === 'init') {
     $group = FamilyGroup::where('owner_id', $owner->id)->sole();
     $members = [];
     foreach (['member-one', 'member-two', 'outsider'] as $name) {
-        $result = app(UserRegistrationService::class)->inscrire([
+        // Clés générées comme le ferait le navigateur du destinataire.
+        $recipient = app(UserRegistrationService::class)->inscrire([
             'name' => 'Browser '.$name, 'email' => $name.'@example.test',
-            'password' => 'Synthetic-Account-Only-2026!', 'master_password' => 'Synthetic-Master-Only-2026!',
+            'password' => 'Synthetic-Account-Only-2026!', ...BrowserClient::account('Synthetic-Master-Only-2026!')['upload'],
         ]);
-        $recipient = $result['user'];
         $recipient->forceFill(['email_verified_at' => now()])->save();
-        sodium_memzero($result['cles']['kek']);
-        sodium_memzero($result['cles']['cle_privee']);
         if ($name !== 'outsider') {
             FamilyMember::create(['family_group_id' => $group->id, 'user_id' => $recipient->id, 'role' => 'member']);
             $members[] = $recipient->email;
         }
     }
     $vault = $owner->coffres()->where('id', '!=', $group->coffre_id)->firstOrFail();
-    $otherVault = $owner->coffres()->findOrFail($group->coffre_id);
-    $keys = app(CleManagementService::class)->deverouillerCles($owner, 'Browser-Master-Only-2026!');
-    $key = app(CleManagementService::class)->dechiffrerDataKeyCoffre($otherVault->data_key_encrypted, $keys['kek']);
-    $otherElement = app(CoffreService::class)->ajouterElement($otherVault, ['type' => 'note', 'label' => 'Other vault only', 'contenu' => 'Synthetic private note'], $key);
-    sodium_memzero($key);
-    sodium_memzero($keys['kek']);
-    sodium_memzero($keys['cle_privee']);
-    echo json_encode(['vault' => $vault->id, 'elements' => $vault->elements()->pluck('id')->all(),
-        'otherVault' => $otherVault->id, 'otherElement' => $otherElement->id,
+    echo json_encode(['vault' => $vault->id, 'otherVault' => $group->coffre_id,
         'members' => $members, 'outsider' => 'outsider@example.test', 'group' => $group->id], JSON_THROW_ON_ERROR);
 } elseif (($argv[1] ?? '') === 'sharing-status') {
     $owner = User::where('email', 'browser@example.test')->sole();
     echo InvitationPartage::where('expediteur_id', $owner->id)->orderBy('id')
-        ->get(['email_destinataire', 'coffre_id', 'element_ids', 'family_group_id'])->toJson();
+        ->get(['email_destinataire', 'coffre_id', 'element_ids', 'family_group_id', 'data_key_encrypted', 'item_keys'])
+        ->map(fn ($i) => [...$i->only(['email_destinataire', 'coffre_id', 'element_ids', 'family_group_id', 'data_key_encrypted']),
+            'item_keys' => array_map('strval', array_keys($i->item_keys ?? []))])->toJson();
 } else {
     throw new RuntimeException('Unknown browser-test operation.');
 }

@@ -74,7 +74,7 @@ Avec deux secrets séparés, le mot de passe du compte ne doit pas suffire à t�
 | `vault:unlock` (10 min) | mot de passe + MFA, ou OAuth (code d'échange), ou passkey | le sel et les paramètres Argon2id, rien de chiffré |
 | `read:services` | preuve du master password : `auth_token` = HKDF(MK) comparé à `master_auth_hash` | clés du compte chiffrées et coffres chiffrés |
 
-Le TOTP est préféré au courriel quand les deux sont actifs. Les essais de preuve sont limités à 5 par minute et 30 par heure et par compte. Un compte sans `master_auth_hash` (aucune connexion depuis l'étape 1) reçoit une réponse 409 qui l'invite à se connecter une fois sur le site.
+Le TOTP est préféré au courriel quand les deux sont actifs (site et API). Les essais de preuve sont limités à 5 par minute et 30 par heure et par compte, site et extension confondus. Un compte sans `master_auth_hash` reçoit dans l'API une réponse 409 qui l'invite à se déverrouiller une fois sur le site (voir « Comptes antérieurs à la bascule »).
 
 API v2 (`routes/api.php`) :
 
@@ -86,7 +86,32 @@ API v2 (`routes/api.php`) :
 | POST | `/api/v2/vault/unlock` | `vault:unlock` | `pret` : jeton `read:services` et `cles` |
 | GET | `/api/v2/vault` | `read:services` | `coffres`, `elements` (v1 et v2), `partages_elements` |
 
-L'API v1 reste en service pour l'extension 1.x jusqu'à l'étape 5.
+L'API v1 (extension 1.x), qui recevait le master password et renvoyait le coffre déchiffré, est fermée depuis l'étape 3 : ses routes répondent 410 `extension_obsolete`, sauf `POST /api/auth/logout` que l'extension 2.x utilise. La migration `2026_12_08_000001_close_server_side_decryption` révoque les jetons `extension-chrome` émis avant la bascule.
+
+## Site web (étape 3)
+
+Connexion : `/connexion` (courriel) → `/connexion/password` (mot de passe du **compte**) → `/verification-mfa` si le MFA est actif → `/deverrouiller`. OAuth et passkey suivent le même chemin : ils remplacent le mot de passe du compte, jamais le second facteur. Tant que le code MFA n'est pas validé, la session n'est **pas** authentifiée.
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| POST | `/coffre/kdf` | sel et paramètres Argon2id (rien de chiffré) |
+| POST | `/coffre/deverrouiller` | `auth_token` → matériel chiffré du compte ; la session note seulement *que* la preuve a été faite (`zk.preuve`) |
+| POST | `/coffre/initialiser` | nouveau compte OAuth : clés générées par le navigateur |
+| POST | `/coffre/verrouiller` | oublie la preuve |
+| GET | `/coffre/donnees` | coffres, éléments (corbeille incluse) et partages reçus, tous chiffrés |
+| GET | `/coffre/cles` | matériel du compte et clés des coffres possédés (changement de master password) |
+| POST, PUT | `/coffre/elements`, `/coffre/elements/{id}` | enveloppes v2 produites par le navigateur |
+| POST | `/coffre/migration` | passage v1 → v2 par lots, coffres possédés seulement |
+| POST | `/partage/destinataires`, `/partage` | clés publiques, puis invitations avec une IK chiffrée par élément et par destinataire |
+| POST | `/famille/creer`, `/famille/destinataire`, `/famille/inviter` | DK Famille créée puis chiffrée pour chaque membre par le navigateur |
+
+Les pages (`/dashboard`, `/services/{id}`, `/corbeille`, `/partage`, `/famille`…) ne contiennent que leur structure ; le navigateur les remplit après déchiffrement. Les routes du coffre exigent la preuve (`EnsureVaultProof`) : sans elle, une page renvoie vers `/deverrouiller` et une requête JSON reçoit 423. L'inscription envoie, au lieu du master password, les clés chiffrées générées par le navigateur ; un champ `master_password` est refusé partout.
+
+### Comptes antérieurs à la bascule
+
+- **Jeton d'autorisation** : un compte sans `master_auth_hash` reçoit, avec le sel, son matériel chiffré. Le navigateur vérifie le master password localement (vérificateur), puis envoie son premier jeton, que le serveur enregistre une seule fois.
+- **Éléments v1** : au premier déverrouillage, le navigateur rechiffre chaque élément des coffres possédés avec une clé propre (`/coffre/migration`). Le nom et l'URL quittent alors le clair.
+- **Partages de coffre existants** : toujours lus (la DK reste chiffrée pour le destinataire) ; leur conversion en partages par élément arrive à l'étape 4.
 
 ## Déverrouillage et verrouillage automatique
 
@@ -98,14 +123,14 @@ L'API v1 reste en service pour l'extension 1.x jusqu'à l'étape 5.
 ## Partage
 
 - **Partage individuel** : par élément. Le client du propriétaire chiffre l'IK de chaque élément choisi avec la clé publique du destinataire. Le destinataire ne reçoit jamais la DK.
-- **Révocation** : le client du propriétaire génère une nouvelle IK, rechiffre l'élément et rechiffre l'IK pour les destinataires restants.
-- **Famille** : partage du coffre Famille entier (DK chiffrée pour chaque membre). Au retrait d'un membre, le client du propriétaire génère une nouvelle DK et de nouvelles IK pour tout le coffre. Si le retrait vient du serveur (membre qui quitte, fin d'abonnement), le coffre est marqué `rotation_requise` et la rotation se fait au prochain déverrouillage du propriétaire.
+- **Révocation** : à l'étape 3, le serveur retire immédiatement l'accès (plus aucune donnée servie). À l'étape 4, le client du propriétaire génère en plus une nouvelle IK, rechiffre l'élément et rechiffre l'IK pour les destinataires restants, au cas où l'ancien destinataire aurait conservé la clé.
+- **Famille** : partage du coffre Famille entier (DK chiffrée pour chaque membre). Au retrait d'un membre, le client du propriétaire génère une nouvelle DK et de nouvelles IK pour tout le coffre. Si le retrait vient du serveur (membre qui quitte, fin d'abonnement), le coffre est marqué `rotation_requise` et la rotation se fait au prochain déverrouillage du propriétaire. À l'étape 3, le marquage est fait et signalé au propriétaire ; la rotation elle-même arrive à l'étape 4.
 
 ## Opérations sensibles
 
-Changement de master password, désactivation du MFA et suppression du compte exigent le jeton d'autorisation dérivé de MK, vérifié par le serveur contre `master_auth_hash`. Le serveur sait ainsi que l'utilisateur connaît le master password sans jamais le recevoir.
+Changement de master password et désactivation du MFA exigent le jeton d'autorisation dérivé de MK, vérifié par le serveur contre `master_auth_hash` (limité comme le déverrouillage). La suppression du compte demande le mot de passe du compte. Le serveur sait ainsi que l'utilisateur connaît le master password sans jamais le recevoir.
 
-Au changement de master password, le client génère aussi une nouvelle KEK et rechiffre la clé privée et les DK de ses coffres : une ancienne sauvegarde ouverte avec l'ancien master password ne donne plus accès aux données actuelles.
+Au changement de master password, le client génère aussi une nouvelle KEK et rechiffre la clé privée et les DK de **tous** ses coffres (le serveur refuse s'il en manque un) : une ancienne sauvegarde ouverte avec l'ancien master password ne donne plus accès aux données actuelles. Les jetons de l'extension sont révoqués.
 
 ## Ordre de livraison
 
@@ -120,6 +145,8 @@ Au changement de master password, le client génère aussi une nouvelle KEK et r
 ## Limites assumées
 
 - Un serveur compromis pourrait servir un JavaScript modifié qui vole le master password à la saisie. C'est la limite de tout gestionnaire web (Bitwarden, 1Password web) ; l'extension, dont le code est figé par le Chrome Web Store, n'y est pas exposée. Atténuations : CSP stricte, intégrité des scripts, audit externe.
-- Les comptes TOTP dont le secret n'a pas été converti à l'étape 1 (aucune connexion TOTP depuis) ne peuvent pas valider ce code par l'API : ils utilisent un code de récupération ou se connectent une fois sur le site.
-- Les favicons révéleraient les domaines au serveur au moment de l'affichage : le coffre affiche des initiales et des icônes de type à la place.
+- Les comptes TOTP dont le secret n'a pas été converti aux étapes 1–2 (aucune connexion TOTP réussie depuis) ne peuvent plus valider ce code, ni sur le site ni dans l'API, car le serveur n'a plus la KEK : ils utilisent un code de récupération puis réactivent le TOTP. `php artisan soldier:zk-etat` les compte avant le déploiement.
+- Les favicons révéleraient les domaines au serveur au moment de l'affichage : ils sont désactivés par défaut (initiales et icônes de type à la place). Un réglage propre au navigateur (Paramètres → Sécurité) les active via le proxy `/favicon`, qui ne conserve rien.
+- La clé publique d'un destinataire est fournie par le serveur. Le formulaire de partage affiche son empreinte pour une vérification hors ligne ; un serveur malveillant pourrait sinon substituer sa propre clé.
+- Aucune CSP stricte n'est encore en place (scripts en ligne dans les gabarits) : c'est la priorité de l'étape 5, car une injection de script sur le site exposerait les clés déverrouillées.
 - La recherche dans un partage par adresse courriel indique si un compte existe, car il faut sa clé publique pour chiffrer.

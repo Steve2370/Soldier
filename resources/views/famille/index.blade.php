@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('content')
-    <div x-data="{ onglet: 'groupe' }" style="max-width:980px;">
+    <div x-data="famille(@js(['coffreId' => $familyVaultId, 'proprietaire' => (bool) $group]))" style="max-width:980px;">
 
         <div class="s-page-head">
             <div>
@@ -45,6 +45,11 @@
 
             @else
                 @php $currentGroup = $group ?? $membership->group; @endphp
+                @if($group && $rotationRequise)
+                    <div class="card" style="border-color: rgba(242,181,68,0.4); margin-bottom: 16px; padding: 14px 18px;">
+                        <p style="font-size: 0.8rem; color: #f5c870; line-height: 1.6;">Un membre a quitté le groupe : il a pu garder la clé du coffre Famille. Le renouvellement de cette clé arrive dans la prochaine mise à jour de Soldier ; en attendant, changez les mots de passe sensibles qu'il connaissait.</p>
+                    </div>
+                @endif
 
                 @include('famille.partials.orbite', ['membres' => $currentGroup->members])
 
@@ -99,13 +104,13 @@
 
                     @if($group && !$currentGroup->isFull())
                         <div style="border-top:1px solid var(--border); padding-top:16px;">
-                            <form method="POST" action="{{ route('famille.inviter') }}" style="display:flex; gap:10px;">
-                                @csrf
-                                <input type="email" name="email" placeholder="Inviter par email..."
+                            <form @submit.prevent="inviter()" style="display:flex; gap:10px; flex-wrap:wrap;">
+                                <input type="email" x-model="email" placeholder="Inviter par email..."
                                        class="input" aria-label="Adresse email à inviter" style="flex:1;">
-                                <button type="submit" class="btn-primary">
-                                    Inviter →
+                                <button type="submit" class="btn-primary" :disabled="busy">
+                                    <span x-text="busy ? 'Chiffrement…' : 'Inviter →'"></span>
                                 </button>
+                                <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="flex-basis:100%;"></p>
                             </form>
                         </div>
                     @elseif($membership)
@@ -124,39 +129,28 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ultra)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         Secrets du coffre famille
                     </h3>
-                    @forelse($elementsFamiliaux ?? [] as $element)
+                    <p x-show="chargement" class="s-mono" style="font-size:0.75rem; color:var(--neon-soft);">Déchiffrement dans ce navigateur…</p>
+                    <template x-for="item in elements" :key="item.id">
                         <div style="background:rgba(4,10,16,.85); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:8px; display:flex; align-items:center; gap:12px;">
-                            <div style="width:36px; height:36px; background:rgba(79,195,247,0.1); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden;">
-                                @if($element['favicon_url'])
-                                    <img src="{{ $element['favicon_url'] }}" style="width:22px; height:22px; object-fit:contain;">
-                                @else
-                                    <span style="font-size:0.8rem; color:var(--accent-ultra);">{{ strtoupper(substr($element['label'], 0, 1)) }}</span>
-                                @endif
+                            <div style="width:36px; height:36px; background:rgba(79,195,247,0.1); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                                <span style="font-size:0.8rem; color:var(--accent-ultra);" x-text="(item.content?.label ?? '?').charAt(0).toUpperCase()"></span>
                             </div>
                             <div style="flex:1; min-width:0;">
-                                <div style="font-size:0.875rem; color:var(--text-primary);">{{ $element['label'] }}</div>
-                                <div style="font-size:0.72rem; color:var(--text-muted);">{{ ucfirst($element['type']) }}@if($element['url']) · {{ $element['url'] }}@endif</div>
+                                <div style="font-size:0.875rem; color:var(--text-primary);" x-text="item.content?.label ?? '⚠ illisible'"></div>
+                                <div style="font-size:0.72rem; color:var(--text-muted);" x-text="item.type + (item.content?.url ? ' · ' + item.content.url : '')"></div>
                             </div>
                             <div style="display:flex; gap:6px;">
-                                <a href="{{ route('services.afficher', $element['id']) }}" class="btn-secondary" style="min-height:36px; padding:0 14px; font-size:0.72rem;">
-                                    Voir →
-                                </a>
-                                @if($group)
-                                    <form method="POST" action="{{ route('services.supprimer', $element['id']) }}" onsubmit="return confirm('Supprimer ce service ?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="btn-danger" style="min-height:36px; padding:0 12px; font-size:0.72rem;">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                        </button>
-                                    </form>
-                                @endif
+                                <a :href="'/services/' + item.id" class="btn-secondary" style="min-height:36px; padding:0 14px; font-size:0.72rem;">Voir →</a>
+                                <button x-show="proprietaire" type="button" class="btn-danger" style="min-height:36px; padding:0 12px; font-size:0.72rem;" @click="supprimer(item)" aria-label="Supprimer">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                </button>
                             </div>
                         </div>
-                    @empty
-                        <div style="text-align:center; padding:24px; border:1px dashed rgba(79,195,247,0.2); border-radius:10px;">
-                            <p style="font-size:0.85rem; color:var(--text-muted);">Aucun secret dans le coffre famille pour l'instant.</p>
-                            <p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Ajoutez des services depuis le dashboard en choisissant le coffre <strong style="color:var(--accent-ultra);">Famille</strong>.</p>
-                        </div>
-                    @endforelse
+                    </template>
+                    <div x-show="!chargement && elements.length === 0" style="text-align:center; padding:24px; border:1px dashed rgba(79,195,247,0.2); border-radius:10px;">
+                        <p style="font-size:0.85rem; color:var(--text-muted);">Aucun secret dans le coffre famille pour l'instant.</p>
+                        <p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Ajoutez des services depuis le dashboard en choisissant le coffre <strong style="color:var(--accent-ultra);">Famille</strong>.</p>
+                    </div>
                 </div>
 
             @endif
@@ -174,12 +168,10 @@
                         <p style="font-size:0.875rem; color:var(--text-muted); margin-bottom:32px; line-height:1.7; max-width:400px; margin-left:auto; margin-right:auto;">
                             Un coffre familial partagé sera créé automatiquement. Invitez jusqu'à 5 membres.
                         </p>
-                        <form method="POST" action="{{ route('famille.creer') }}">
-                            @csrf
-                            <button type="submit" class="btn-primary">
-                                Créer mon groupe →
-                            </button>
-                        </form>
+                        <button type="button" class="btn-primary" @click="creerGroupe()" :disabled="busy">
+                            <span x-text="busy ? 'Création de la clé…' : 'Créer mon groupe →'"></span>
+                        </button>
+                        <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="margin-top:12px;"></p>
                     </div>
 
                 @elseif($group)
@@ -239,14 +231,14 @@
 
                         @if(!$group->isFull())
                             <div style="border-top:1px solid var(--border); padding-top:16px;">
-                                <form method="POST" action="{{ route('famille.inviter') }}" style="display:flex; gap:10px;">
-                                    @csrf
-                                    <input type="email" name="email" placeholder="Inviter par email..."
-                                           class="input" aria-label="Adresse email à inviter" style="flex:1;">
-                                    <button type="submit" class="btn-primary">
-                                        Inviter →
-                                    </button>
-                                </form>
+                                <form @submit.prevent="inviter()" style="display:flex; gap:10px; flex-wrap:wrap;">
+                                <input type="email" x-model="email" placeholder="Inviter par email..."
+                                       class="input" aria-label="Adresse email à inviter" style="flex:1;">
+                                <button type="submit" class="btn-primary" :disabled="busy">
+                                    <span x-text="busy ? 'Chiffrement…' : 'Inviter →'"></span>
+                                </button>
+                                <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="flex-basis:100%;"></p>
+                            </form>
                             </div>
                         @endif
                     </div>

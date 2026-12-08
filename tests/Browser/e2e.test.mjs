@@ -68,9 +68,14 @@ test('real registration, email verification and every vault form type', async ()
     await page.locator('[name=email]').fill('browser@example.test');
     await page.locator('[name=password]').fill('Browser-Account-Only-2026!');
     await page.locator('[name=password_confirmation]').fill('Browser-Account-Only-2026!');
-    await page.locator('[name=master_password]').fill(master);
+    // Le master password n'a pas d'attribut name : il ne peut pas être soumis, les clés naissent ici.
+    assert.equal(await page.locator('[name=master_password]').count(), 0);
+    await page.locator('#master_password').fill(master);
+    await page.locator('#master_password_confirmation').fill(master);
+    const registration = page.waitForRequest(request => request.url().endsWith('/inscription') && request.method() === 'POST');
     await page.locator('form[action$="/inscription"] button[type=submit]').click();
-    await page.waitForURL('**/email/verify');
+    assert.ok(! (await registration).postData().includes(master), 'The master password must never leave the browser');
+    await page.waitForURL('**/email/verify', { timeout: 60000 });
     const verification = execFileSync('php', ['tests/Browser/prepare.php', 'verification'], { cwd: root, env, encoding: 'utf8' });
     await page.goto(verification.trim());
     await page.waitForURL('**/dashboard');
@@ -90,23 +95,24 @@ test('real registration, email verification and every vault form type', async ()
         await page.getByRole('button', { name: label, exact: true }).click();
         await page.locator('[name=label]').fill(elementName);
         for (const [name, value] of Object.entries(fields)) await page.locator(`[name=${name}]:visible`).fill(value);
-        const submitted = await page.locator('form[action$="/services"]').evaluate(form => [...new FormData(form).entries()]);
+        const submitted = await page.locator('main form').filter({ has: page.locator('[name=label]') }).evaluate(form => [...new FormData(form).entries()]);
         if ('contenu' in fields) assert.deepEqual(submitted.filter(([key]) => key === 'contenu'), [['contenu', fields.contenu]], 'Only the selected content field must be submitted');
         await page.getByRole('button', { name: 'Sauvegarder', exact: true }).click();
         await page.waitForURL('**/dashboard');
         await page.locator('.service-card').filter({ has: page.getByText(elementName, { exact: true }) }).locator('a[title="Voir"]').click();
         await page.waitForURL(/\/services\/\d+$/);
+        await page.locator('h1').filter({ hasText: elementName }).waitFor();
         const body = await page.locator('body').textContent();
         for (const [name, value] of Object.entries(fields)) {
             if (! ['mot_de_passe', 'cvv', 'code_pin', 'passphrase_ssh', 'cle_privee'].includes(name)) assert.ok(body.includes(value), `${type}: ${name} was not preserved`);
         }
         const detailUrl = page.url();
         await page.goto(`${detailUrl}/modifier`);
+        await page.waitForFunction(name => document.querySelector('[name=label]')?.value === name, elementName);
         await page.locator('[name=label]').fill(`Browser ${type} edited`);
         await page.locator('form').filter({ has: page.locator('[name=label]') }).locator('button[type=submit]').click();
-        await page.waitForURL('**/dashboard');
-        await page.goto(detailUrl);
-        assert.ok((await page.locator('body').textContent()).includes(`Browser ${type} edited`));
+        await page.waitForURL(detailUrl);
+        await page.locator('h1').filter({ hasText: `Browser ${type} edited` }).waitFor();
         assert.equal(await page.evaluate(() => window.auditXss), undefined);
     }
     assert.deepEqual(errors, [], 'Pages must not produce JavaScript errors');
@@ -121,12 +127,14 @@ test('real generator, settings and trash pages render without script errors', as
     }
     await page.locator('.service-card').filter({ has: page.getByText('Browser note edited', { exact: true }) }).locator('a[title="Voir"]').click();
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
-    await page.locator('#modal-suppression-afficher').getByRole('button', { name: /Supprimer/ }).click();
+    await page.locator('#modal-confirmation .m-ok').click();
     await page.waitForURL('**/dashboard');
     await page.goto(origin + '/corbeille');
-    assert.ok((await page.locator('body').textContent()).includes('Browser note edited'));
+    await page.getByText('Browser note edited', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Restaurer' }).click();
+    await page.getByText('Votre corbeille est vide.').waitFor();
     await page.goto(origin + '/dashboard');
+    await page.getByText('Browser note edited', { exact: true }).waitFor();
     assert.equal(await page.getByText('Browser note edited', { exact: true }).count(), 1);
     const card = page.locator('.service-card').filter({ has: page.getByText('Browser note edited', { exact: true }) });
     const favorite = page.waitForResponse(response => response.url().endsWith('/favori'));
@@ -157,10 +165,11 @@ test('real WebAuthn registration, logout, assertion and vault unlock', async () 
     await page.evaluate(() => window.connecterAvecPasskey());
     const loggedIn = await assertion;
     assert.equal(loggedIn.status(), 200, await loggedIn.text());
-    await page.waitForURL('**/oauth/master-password');
-    await page.locator('[name=master_password]').fill(master);
-    await page.locator('form[action$="/oauth/master-password"] button[type=submit]').click();
-    await page.waitForURL('**/dashboard');
+    // Une passkey remplace le mot de passe du compte, jamais le master password.
+    await page.waitForURL('**/deverrouiller**');
+    await page.locator('#master_password').fill(master);
+    await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
+    await page.waitForURL('**/dashboard', { timeout: 60000 });
     const assertionReplay = await page.request.post(origin + '/passkeys/connecter', { data: loggedIn.request().postDataJSON(), headers: { 'X-CSRF-TOKEN': await csrf(), Accept: 'application/json' } });
     assert.equal(assertionReplay.status(), 422, 'Assertion challenge must be single-use');
     assert.deepEqual(errors, []);
@@ -237,10 +246,12 @@ test('complimentary owner can create a family and the admin user table remains u
     await selfRow.getByText('Famille offert', { exact: true }).waitFor();
     await page.goto(origin + '/famille');
     await page.getByRole('button', { name: /^Coffre famille/ }).click();
-    await page.locator('form[action$="/famille/creer"] button[type=submit]').click();
+    const created = page.waitForResponse(response => response.url().endsWith('/famille/creer'));
+    await page.locator('button:visible', { hasText: 'Créer mon groupe →' }).click();
+    assert.equal((await created).status(), 201);
     await page.waitForURL('**/famille');
-    await page.locator('form[action$="/famille/inviter"]:visible').waitFor();
-    assert.equal(await page.locator('form[action$="/famille/inviter"]:visible').count(), 1);
+    await page.locator('input[placeholder="Inviter par email..."]:visible').first().waitFor();
+    assert.equal(await page.locator('input[placeholder="Inviter par email..."]:visible').count(), 1);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(origin + '/admin?tab=users');
     await selfRow.getByText('Famille offert', { exact: true }).waitFor();
@@ -253,91 +264,87 @@ test('complimentary owner can create a family and the admin user table remains u
     assert.deepEqual(errors, []);
 });
 
-const shareForm = () => page.locator('form[action$="/partage"]');
-const shareData = () => shareForm().evaluate(form => [...new FormData(form).entries()]);
 const shareStatus = () => JSON.parse(execFileSync('php', ['tests/Browser/prepare.php', 'sharing-status'], { cwd: root, env, encoding: 'utf8' }));
-async function openSharing() {
+const shareChoices = () => page.locator('.share-element-choice:visible');
+async function openSharing(vault = sharing.vault) {
     await page.goto(origin + '/partage');
-    await page.getByRole('button', { name: 'Partager un coffre', exact: true }).click();
-    await page.locator('#coffre_id').selectOption(String(sharing.vault));
+    await page.getByRole('button', { name: 'Partager des éléments', exact: true }).click();
+    await page.locator('#coffre_id').selectOption(String(vault));
+    await shareChoices().first().waitFor();
 }
-async function selectOnlyElement(id) {
-    for (const input of await shareForm().locator('input[name="element_ids[]"]:enabled').all()) {
-        const wanted = await input.getAttribute('value') === String(id);
-        if (await input.isChecked() !== wanted) await input.locator('..').click();
+async function selectOnly(label) {
+    for (const choice of await shareChoices().all()) {
+        const wanted = label !== null && (await choice.textContent()).includes(label);
+        const input = choice.locator('input');
+        if (await input.isChecked() !== wanted) await input.click();
     }
 }
+const send = async () => {
+    const done = page.waitForResponse(response => response.url().endsWith('/partage/destinataires') || response.url().endsWith('/partage'));
+    await page.getByRole('button', { name: /Envoyer/ }).click();
+    return done;
+};
 
-test('sharing form submits exactly one audience and only elements of the selected vault', async () => {
+test('sharing form lists only the decrypted elements of the selected vault', async () => {
     sharing = JSON.parse(execFileSync('php', ['tests/Browser/prepare.php', 'sharing'], { cwd: root, env, encoding: 'utf8' }));
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await openSharing();
-    await page.getByText('Un utilisateur', { exact: true }).click();
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'partage_groupe'), [['partage_groupe', '0']]);
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]').map(([, value]) => Number(value)), sharing.elements);
-    await page.locator('#email').fill('stale-invalid-email');
-    await page.getByText('Groupe famille', { exact: true }).click();
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'partage_groupe'), [['partage_groupe', '1']]);
-    assert.equal((await shareData()).some(([key]) => key === 'email'), false);
-    assert.equal(await shareForm().evaluate(form => form.checkValidity()), true);
-    await page.getByText('Un utilisateur', { exact: true }).click();
-    await page.locator('#coffre_id').selectOption(String(sharing.otherVault));
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), [['element_ids[]', String(sharing.otherElement)]]);
+    // Un élément dans le coffre Famille, chiffré par le navigateur.
+    await page.goto(origin + '/services/creer');
+    await page.locator('label').filter({ hasText: 'Famille' }).first().click();
+    await page.locator('[name=label]').fill('Other vault only');
+    await page.getByRole('button', { name: 'Sauvegarder', exact: true }).click();
+    await page.waitForURL('**/famille');
+    await openSharing(sharing.otherVault);
+    assert.deepEqual((await shareChoices().allTextContents()).map(t => t.trim().split('\n')[0].trim()), ['Other vault only']);
     await page.locator('#coffre_id').selectOption(String(sharing.vault));
-    await selectOnlyElement(sharing.elements[0]);
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), [['element_ids[]', String(sharing.elements[0])]]);
-    const selected = shareForm().locator(`input[name="element_ids[]"][value="${sharing.elements[0]}"]`);
-    await selected.focus();
-    await page.keyboard.press('Space');
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), []);
-    await page.keyboard.press('Space');
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), [['element_ids[]', String(sharing.elements[0])]]);
-    const selectionStyle = await selected.locator('..').evaluate(label => {
-        const style = getComputedStyle(label);
-        return { border: style.borderTopColor, outline: style.outlineColor, width: style.outlineWidth };
-    });
-    assert.equal(selectionStyle.width, '2px', 'Keyboard focus must be visible');
-    assert.equal(selectionStyle.border, selectionStyle.outline, 'The selected element must have the accent border');
+    assert.ok((await shareChoices().count()) >= 6);
+    assert.equal(await page.getByText('Other vault only').count(), 0);
+    await page.getByText('Groupe famille', { exact: true }).click();
+    await page.locator('#email').waitFor({ state: 'hidden' });
+    await page.getByText('Un utilisateur', { exact: true }).click();
+    await page.locator('#email').waitFor({ state: 'visible' });
     assert.deepEqual(errors, []);
 });
 
-test('individual sharing preserves a restricted selection after an error and invites only that person', async () => {
+test('individual sharing reports an error, keeps the selection and sends only the selected item key', async () => {
     await openSharing();
-    await selectOnlyElement(sharing.elements[0]);
+    await selectOnly('Browser login edited');
     await page.locator('#email').fill('BROWSER@EXAMPLE.TEST');
-    await shareForm().getByRole('button', { name: "Envoyer l'invitation" }).click();
+    await send();
     await page.getByText('Vous ne pouvez pas partager avec vous-même.', { exact: true }).waitFor();
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), [['element_ids[]', String(sharing.elements[0])]]);
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'partage_groupe'), [['partage_groupe', '0']]);
+    assert.equal(await shareChoices().locator('input:checked').count(), 1);
     assert.deepEqual(shareStatus(), []);
     await page.locator('#email').fill(sharing.outsider);
-    await shareForm().getByRole('button', { name: "Envoyer l'invitation" }).click();
+    await page.getByRole('button', { name: /Envoyer/ }).click();
     await page.getByText('Invitations en attente (1)', { exact: false }).waitFor();
-    assert.deepEqual(shareStatus(), [{ email_destinataire: sharing.outsider, coffre_id: sharing.vault, element_ids: [sharing.elements[0]], family_group_id: null }]);
+    const [invitation] = shareStatus();
+    assert.equal(invitation.email_destinataire, sharing.outsider);
+    assert.equal(invitation.family_group_id, null);
+    assert.equal(invitation.data_key_encrypted, null, 'The vault key is never shared');
+    assert.equal(invitation.element_ids.length, 1);
+    assert.deepEqual(invitation.item_keys, invitation.element_ids.map(String));
     assert.deepEqual(errors, []);
 });
 
-test('family sharing on mobile retains an empty selection after validation and invites only members', async () => {
+test('family sharing on mobile refuses an empty selection and invites only members', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openSharing();
     await page.getByText('Groupe famille', { exact: true }).click();
-    await selectOnlyElement(-1);
-    await shareForm().getByRole('button', { name: "Envoyer l'invitation" }).click();
-    await page.locator('[data-share-selection-error]').waitFor();
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'partage_groupe'), [['partage_groupe', '1']]);
-    assert.deepEqual((await shareData()).filter(([key]) => key === 'element_ids[]'), []);
+    await selectOnly(null);
+    await page.getByRole('button', { name: /Envoyer/ }).click();
+    await page.getByText('Sélectionnez au moins un élément à partager.').waitFor();
     assert.equal(shareStatus().length, 1);
-    await selectOnlyElement(sharing.elements[1]);
+    await selectOnly('Browser carte edited');
     await page.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, 'sharing-family-mobile.png'), fullPage: true });
-    await shareForm().getByRole('button', { name: "Envoyer l'invitation" }).click();
+    await page.getByRole('button', { name: /Envoyer/ }).click();
     await page.getByText('Invitations en attente (3)', { exact: false }).waitFor();
-    const invitations = shareStatus();
-    assert.equal(invitations.length, 3);
-    assert.deepEqual(invitations.filter(invitation => invitation.family_group_id !== null).map(invitation => invitation.email_destinataire).sort(), [...sharing.members].sort());
-    for (const invitation of invitations.filter(invitation => invitation.family_group_id !== null)) {
+    const family = shareStatus().filter(invitation => invitation.family_group_id !== null);
+    assert.deepEqual(family.map(invitation => invitation.email_destinataire).sort(), [...sharing.members].sort());
+    for (const invitation of family) {
         assert.equal(invitation.coffre_id, sharing.vault);
         assert.equal(invitation.family_group_id, sharing.group);
-        assert.deepEqual(invitation.element_ids, [sharing.elements[1]]);
+        assert.equal(invitation.element_ids.length, 1);
+        assert.deepEqual(invitation.item_keys, invitation.element_ids.map(String));
     }
     assert.deepEqual(errors, []);
 });

@@ -12,3 +12,6 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* Alpine : masquer les éléments conditionnels avant son initialisation. */
+[x-cloak] { display: none !important; }

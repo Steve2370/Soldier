@@ -3,70 +3,31 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
-use App\Services\Coffre\CleManagementService;
-use App\Services\Coffre\CoffreService;
+use App\Services\Vault\AccountKeys;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
- * Crée l'identité et son coffre comme une seule unité de travail.
+ * Crée l'identité, ses clés et son premier coffre comme une seule unité de travail.
  *
- * Le contrôleur ne connaît ni la séquence cryptographique ni la structure
- * transactionnelle. Les clés en clair ne sortent de ce service qu'après un
- * commit réussi, afin d'être placées dans la session de l'utilisateur.
+ * Les clés ont été générées dans le navigateur à partir du master password ; le
+ * serveur n'en reçoit que les versions chiffrées (voir docs/ZERO_KNOWLEDGE.md).
  */
-readonly class UserRegistrationService
+final readonly class UserRegistrationService
 {
-    public function __construct(
-        private CleManagementService $cleManagement,
-        private CoffreService $coffreService,
-    ) {}
+    public function __construct(private AccountKeys $accounts) {}
 
-    /**
-     * @return array{user: User, cles: array{kek: string, cle_privee: string}}
-     * @throws Throwable
-     * @throws \SodiumException
-     */
-    public function inscrire(array $donnees): array
+    /** @param array $donnees validées par InscriptionRequest */
+    public function inscrire(array $donnees): User
     {
-        return DB::transaction(function () use ($donnees): array {
-            $cles = null;
+        return DB::transaction(function () use ($donnees): User {
+            $user = User::create([
+                'name' => $donnees['name'],
+                'email' => $donnees['email'],
+                'password' => $donnees['password'],
+            ]);
+            $this->accounts->initialize($user, $donnees['cles'], $donnees['coffre']['data_key_encrypted'], $donnees['auth_token']);
 
-            try {
-                $user = User::create([
-                    'name' => $donnees['name'],
-                    'email' => $donnees['email'],
-                    'password' => $donnees['password'],
-                ]);
-
-                $this->cleManagement->initialiserClesUser(
-                    $user,
-                    $donnees['master_password'],
-                );
-
-                $cles = $this->cleManagement->deverouillerCles(
-                    $user,
-                    $donnees['master_password'],
-                );
-
-                $this->coffreService->creerCoffre(
-                    $user,
-                    [
-                        'nom' => 'Mon coffre',
-                        'couleur' => '#217eaa',
-                    ],
-                    $cles['kek'],
-                );
-
-                return ['user' => $user, 'cles' => $cles];
-            } catch (Throwable $exception) {
-                if (is_array($cles)) {
-                    sodium_memzero($cles['kek']);
-                    sodium_memzero($cles['cle_privee']);
-                }
-
-                throw $exception;
-            }
+            return $user;
         });
     }
 }

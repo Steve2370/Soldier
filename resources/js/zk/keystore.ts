@@ -78,9 +78,12 @@ export class KeyStore {
 
     /** Prolonge l'échéance après une activité ; sans effet si le coffre est déjà verrouillé. */
     async touch(userId: number, ttlMs = AUTO_LOCK_MS): Promise<boolean> {
-        const keys = await this.load(userId)
-        if (!keys) return false
-        await this.save(userId, keys, ttlMs)
+        // Lecture et écriture dans la MÊME transaction : un verrouillage concurrent
+        // (clear) ne peut pas être annulé par une prolongation lue juste avant.
+        const store = await this.store('readwrite')
+        const record = await request(store.get(RECORD_ID)) as StoredSession | undefined
+        if (!record || record.userId !== userId || record.expiresAt <= this.now()) return false
+        await request(store.put({ ...record, expiresAt: this.now() + ttlMs }))
         return true
     }
 

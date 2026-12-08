@@ -3,69 +3,86 @@
 namespace Tests\Feature;
 
 use App\Mail\BienvenueMail;
+use App\Models\Coffre;
+use App\Models\User;
 use App\Notifications\VerificationEmailNotification;
 use App\Services\Auth\Contracts\UserRegistrationNotificationInterface;
-use App\Services\Crypto\Contracts\CryptoAsymmetricInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
+use phpseclib4\Crypt\RSA;
 use RuntimeException;
+use Tests\Support\BrowserClient;
 use Tests\TestCase;
 
+/**
+ * Inscription zero-knowledge : les clés sont générées par le navigateur, le
+ * serveur ne reçoit que leurs versions chiffrées et ne voit jamais le master password.
+ */
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_registration_creates_user_keys_and_vault(): void
+    private function body(string $email): array
+    {
+        return [
+            'name' => 'Utilisateur Test',
+            'email' => $email,
+            'password' => 'account-password',
+            'password_confirmation' => 'account-password',
+            ...BrowserClient::account('master-password-secure')['upload'],
+        ];
+    }
+
+    public function test_registration_stores_exactly_the_browser_keys_and_opens_the_vault_session(): void
     {
         Mail::fake();
         Notification::fake();
+        $body = $this->body('inscription@example.test');
 
-        $response = $this->post(route('inscription.post'), [
-            'name' => 'Utilisateur Test',
-            'email' => 'inscription@example.test',
-            'password' => 'account-password',
-            'password_confirmation' => 'account-password',
-            'master_password' => 'master-password-secure',
-        ]);
+        $this->postJson(route('inscription.post'), $body)
+            ->assertCreated()->assertJsonPath('redirect', route('verification.notice'));
 
-        $response->assertRedirect(route('verification.notice'));
         $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'inscription@example.test']);
-
-        $userId = (int) \DB::table('users')
-            ->where('email', 'inscription@example.test')
-            ->value('id');
-
-        $this->assertDatabaseHas('cles_user', ['user_id' => $userId]);
-        $this->assertDatabaseHas('coffres', ['user_id' => $userId, 'nom' => 'Mon coffre']);
-        Notification::assertSentTo($this->app['auth']->user(), VerificationEmailNotification::class);
+        $user = User::where('email', 'inscription@example.test')->sole();
+        $keys = $user->clesUser()->sole();
+        self::assertEquals($body['cles']['encrypted_kek'], $keys->encrypted_kek);
+        self::assertEquals($body['cles']['encrypted_private_key'], $keys->encrypted_private_key);
+        self::assertSame($body['cles']['kdf_salt'], $keys->kdf_salt);
+        self::assertNotSame($body['auth_token'], $keys->master_auth_hash);
+        self::assertEquals($body['coffre']['data_key_encrypted'], Coffre::where('user_id', $user->id)->sole()->data_key_encrypted);
+        self::assertSame(['user' => $user->id], array_intersect_key(session('zk.preuve'), ['user' => 1]));
+        Notification::assertSentTo($user, VerificationEmailNotification::class);
         Mail::assertSent(BienvenueMail::class);
     }
 
-    public function test_crypto_failure_rolls_back_the_entire_registration(): void
+    public function test_the_master_password_itself_is_refused(): void
     {
-        $asymmetric = Mockery::mock(CryptoAsymmetricInterface::class);
-        $asymmetric->shouldReceive('genererPaireCles')
-            ->once()
-            ->andThrow(new RuntimeException('crypto unavailable'));
+        $this->postJson(route('inscription.post'), $this->body('refus@example.test') + ['master_password' => 'master-password-secure'])
+            ->assertJsonValidationErrors('master_password');
+        $this->assertDatabaseCount('users', 0);
+    }
 
-        $this->app->instance(CryptoAsymmetricInterface::class, $asymmetric);
-        $this->app->forgetInstance(\App\Services\Coffre\CleManagementService::class);
-        $this->app->forgetInstance(\App\Services\Coffre\CoffreService::class);
+    public function test_weak_or_malformed_keys_are_refused(): void
+    {
+        $body = $this->body('cles@example.test');
+        $weak = $body;
+        $weak['cles']['kdf_params']['memoire'] = 1024;
+        $this->postJson(route('inscription.post'), $weak)->assertJsonValidationErrors('cles.kdf_params.memoire');
+        $smallRsa = $body;
+        $smallRsa['cles']['public_key'] = (string) RSA::createKey(2048)->getPublicKey();
+        $this->postJson(route('inscription.post'), $smallRsa)->assertJsonValidationErrors('cles.public_key');
+        $this->assertDatabaseCount('users', 0);
+    }
 
-        $response = $this->from(route('inscription'))
-            ->post(route('inscription.post'), [
-                'name' => 'Utilisateur Rollback',
-                'email' => 'rollback@example.test',
-                'password' => 'account-password',
-                'password_confirmation' => 'account-password',
-                'master_password' => 'master-password-secure',
-            ]);
+    public function test_storage_failure_rolls_back_the_entire_registration(): void
+    {
+        Coffre::creating(fn () => throw new RuntimeException('storage unavailable'));
 
-        $response->assertRedirect(route('inscription'));
-        $response->assertSessionHasErrors('email');
+        $this->postJson(route('inscription.post'), $this->body('rollback@example.test'))
+            ->assertStatus(503)->assertJsonStructure(['errors' => ['email']]);
+        $this->assertGuest();
         $this->assertDatabaseMissing('users', ['email' => 'rollback@example.test']);
         $this->assertDatabaseCount('cles_user', 0);
         $this->assertDatabaseCount('coffres', 0);
@@ -77,16 +94,8 @@ class RegistrationTest extends TestCase
         $notifications->shouldReceive('envoyer')->once()->andReturnFalse();
         $this->app->instance(UserRegistrationNotificationInterface::class, $notifications);
 
-        $response = $this->post(route('inscription.post'), [
-            'name' => 'Utilisateur Email',
-            'email' => 'email-failure@example.test',
-            'password' => 'account-password',
-            'password_confirmation' => 'account-password',
-            'master_password' => 'master-password-secure',
-        ]);
-
-        $response->assertRedirect(route('verification.notice'));
+        $this->postJson(route('inscription.post'), $this->body('email-failure@example.test'))->assertCreated();
         $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'email-failure@example.test']);
+        self::assertSame('warning', session('toast.type'));
     }
 }

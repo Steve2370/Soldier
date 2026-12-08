@@ -5,6 +5,7 @@ namespace Tests\Feature\Audit;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
 
 class HttpSurfaceTest extends LegacySchemaAuditTestCase
@@ -47,7 +48,7 @@ class HttpSurfaceTest extends LegacySchemaAuditTestCase
     {
         return array_map(fn ($uri) => [$uri], [
             '/dashboard', '/services/creer', '/generateur', '/partage', '/settings', '/settings/sessions',
-            '/oauth/master-password', '/email/verify', '/pricing/succes',
+            '/deverrouiller', '/email/verify', '/pricing/succes',
         ]);
     }
 
@@ -107,7 +108,7 @@ class HttpSurfaceTest extends LegacySchemaAuditTestCase
         $user = $this->user();
         $this->unlock($user, random_bytes(32));
         $user->mfa()->create(['type' => 'email', 'actif' => true]);
-        $this->withSession(['auth.mfa_user_id_pending' => $user->id, 'auth.mfa_verifie' => false]);
+        $this->withSession(['auth.mfa_user_id_pending' => $user->id, 'auth.mfa_expires_at' => now()->addMinutes(5)->timestamp, 'auth.mfa_verifie' => false]);
         $this->getJson('/dashboard')->assertStatus(423);
     }
 
@@ -119,11 +120,11 @@ class HttpSurfaceTest extends LegacySchemaAuditTestCase
 
     public function test_user_cannot_assign_admin_privileges_through_registration(): void
     {
-        $this->post('/inscription', [
+        $this->postJson('/inscription', [
             'name' => 'Audit User', 'email' => 'admin-injection@example.test',
             'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
-            'master_password' => self::MASTER, 'is_admin' => true,
-        ])->assertRedirect(route('verification.notice'));
+            ...BrowserClient::account(self::MASTER)['upload'], 'is_admin' => true,
+        ])->assertCreated()->assertJsonPath('redirect', route('verification.notice'));
         self::assertFalse(User::where('email', 'admin-injection@example.test')->firstOrFail()->is_admin);
     }
 }

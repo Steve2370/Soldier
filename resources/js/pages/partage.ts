@@ -1,66 +1,125 @@
+/**
+ * Partage par élément : la clé de chaque élément choisi est chiffrée ici avec la
+ * clé publique de chaque destinataire. Le serveur ne reçoit que ces enveloppes.
+ */
 import { showToast } from '../toast'
+import { Vault, type VaultItem } from '../vault/store'
+import { del, HttpError, post } from '../vault/http'
+import { shareItemKey } from '../zk/vault'
+import { toHex, utf8 } from '../zk/encoding'
+import { confirmDanger } from './dialog'
 
-export function partage(hasErrors: boolean, initialPermission: string) {
+interface Recipient {
+    id: number
+    name: string
+    email: string
+    public_key: string
+    empreinte?: string
+}
+
+interface PageData {
+    coffres: { id: number; nom: string }[]
+    envoyes: { id: number; element_id: number; destinataire: string; permission: string }[]
+    recus: { element_id: number; proprietaire: string; permission: string }[]
+}
+
+/** Empreinte courte de la clé publique, pour la vérifier avec le destinataire hors du site. */
+export async function fingerprint(publicKeyPem: string): Promise<string> {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(publicKeyPem.trim())))
+    return (toHex(digest.slice(0, 10)).match(/.{4}/g) ?? []).join(' ').toUpperCase()
+}
+
+export function partage(data: PageData) {
+    let vault: Vault | null = null
+
     return {
-        showFormulaire: hasErrors as boolean,
-        permission: initialPermission as string,
-        coffreSelectionne: (document.getElementById('coffre_id') as HTMLSelectElement)?.value || '' as string,
+        coffres: data.coffres,
+        envoyes: data.envoyes,
+        recus: data.recus,
+        showFormulaire: false,
+        chargement: true,
+        busy: false,
+        erreur: '' as string,
+        coffreId: data.coffres.length === 1 ? String(data.coffres[0].id) : '',
+        selection: [] as number[],
+        modePartage: '0',
+        email: '',
+        permission: 'lecture',
+        destinataires: [] as Recipient[],
+        items: [] as VaultItem[],
 
-        confirmerRevocation(event: Event, nom: string): void {
-            const form = event.target as HTMLFormElement
+        async init(): Promise<void> {
+            try {
+                vault = await Vault.open()
+                this.items = vault.items
+            } finally {
+                this.chargement = false
+            }
+        },
 
-            document.getElementById('modal-revocation')?.remove()
+        elementsDu(coffreId: number): VaultItem[] {
+            return this.items.filter(i => i.coffreId === coffreId && i.source === 'proprietaire' && !i.supprimeLe && i.content)
+        },
 
-            const modal = document.createElement('div')
-            modal.id = 'modal-revocation'
-            modal.style.cssText = [
-                'position:fixed',
-                'top:0',
-                'left:0',
-                'width:100%',
-                'height:100%',
-                'background:rgba(2,5,10,0.82);backdrop-filter:blur(6px)',
-                'z-index:999999',
-                'display:flex',
-                'align-items:center',
-                'justify-content:center',
-                'font-family:Audiowide,sans-serif',
-            ].join(';')
+        nomElement(id: number): string {
+            const item = this.items.find(i => i.id === id)
+            return this.chargement ? '…' : item?.content?.label ?? 'Élément #' + id
+        },
 
-            modal.innerHTML = `
-                <div style="background:rgba(6,14,22,0.97);border:1px solid rgba(255,90,100,0.45);border-radius:16px;box-shadow:0 0 50px rgba(255,90,100,0.18),0 24px 60px rgba(0,0,0,0.6);padding:28px;max-width:400px;width:calc(100% - 40px);">
-                    <h3 style="font-size:1rem;color:#eef3f8;margin-bottom:10px;">Révoquer l'accès</h3>
-                    <p style="color:#c3cedb;font-size:0.875rem;margin-bottom:22px;line-height:1.6;">
-                        <strong class="revocation-name" style="color:#eef3f8;"></strong> n'aura plus accès à ce coffre immédiatement.
-                    </p>
-                    <div style="display:flex;gap:10px;justify-content:flex-end;">
-                        <button id="rev-annuler" style="background:rgba(79,195,247,0.06);color:#c3cedb;border:1px solid #2a4258;border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;">
-                            Annuler
-                        </button>
-                        <button id="rev-confirmer" style="background:rgba(255,90,100,0.12);color:#ff5a64;border:1px solid rgba(255,90,100,0.35);border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;">
-                            Révoquer
-                        </button>
-                    </div>
-                </div>
-            `
+        async envoyer(): Promise<void> {
+            if (this.busy || !vault) return
+            this.erreur = ''
+            const coffreId = Number(this.coffreId)
+            const elements = this.selection.map(id => vault!.find(id)).filter((i): i is VaultItem => !!i && i.coffreId === coffreId)
+            if (!coffreId || elements.length === 0) {
+                this.erreur = 'Sélectionnez au moins un élément à partager.'
+                return
+            }
+            const family = this.modePartage === '1'
+            this.busy = true
+            try {
+                // Les anciens éléments doivent d'abord avoir une clé propre.
+                if (elements.some(e => e.version !== 2)) await vault.migrateLegacy()
 
-            document.body.appendChild(modal)
-            const nameElement = modal.querySelector('.revocation-name') as HTMLElement
-            nameElement.textContent = nom
+                const res = await post<{ destinataires: Recipient[] }>('/partage/destinataires', {
+                    partage_groupe: family, email: family ? undefined : this.email, coffre_id: coffreId,
+                })
+                this.destinataires = await Promise.all(res.destinataires.map(async d => ({ ...d, empreinte: await fingerprint(d.public_key) })))
 
-            const close = () => modal.remove()
-            document.getElementById('rev-annuler')?.addEventListener('click', close)
-            modal.addEventListener('click', (e) => { if (e.target === modal) close() })
-            document.getElementById('rev-confirmer')?.addEventListener('click', () => {
-                close()
-                showToast('warning', 'Accès révoqué', `${nom} n'a plus accès à ce coffre.`)
-                form.submit()
-            })
+                const vaultKey = vault.vaultKey(coffreId)
+                const destinataires = []
+                for (const recipient of res.destinataires) {
+                    const cles: Record<string, string> = {}
+                    for (const element of elements) {
+                        cles[String(element.id)] = await shareItemKey(element.record, vaultKey, recipient.public_key)
+                    }
+                    destinataires.push({ id: recipient.id, cles })
+                }
+                const sent = await post<{ redirect: string }>('/partage', {
+                    coffre_id: coffreId,
+                    partage_groupe: family,
+                    email: family ? undefined : this.email,
+                    permission: this.permission,
+                    element_ids: elements.map(e => e.id),
+                    destinataires,
+                })
+                window.location.assign(sent.redirect)
+            } catch (error) {
+                this.busy = false
+                this.erreur = error instanceof HttpError ? error.firstMessage('Partage impossible. Réessayez.') : 'Chiffrement impossible dans ce navigateur.'
+            }
+        },
 
-            modal.style.opacity = '0'
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => { modal.style.opacity = '1'; modal.style.transition = 'opacity 0.2s ease' })
-            })
+        async revoquer(p: { id: number; element_id: number; destinataire: string }): Promise<void> {
+            if (!await confirmDanger('Révoquer l’accès', `${p.destinataire} n’aura plus accès à « ${this.nomElement(p.element_id)} ».`, 'Révoquer')) return
+            try {
+                await del(`/partage/elements/${p.id}`)
+                this.envoyes = this.envoyes.filter(e => e.id !== p.id)
+                showToast('warning', 'Accès révoqué', `${p.destinataire} n'a plus accès à cet élément.`)
+            } catch {
+                showToast('error', 'Erreur', 'Révocation impossible.')
+            }
         },
     }
 }
+

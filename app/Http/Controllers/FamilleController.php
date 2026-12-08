@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\SessionHelper;
+use App\Http\Requests\SendShareInvitationRequest;
+use App\Http\Requests\Vault\ClientCryptoRules;
 use App\Mail\MembreFamilleAjouteMail;
 use App\Mail\MembreInviteFamilleMail;
 use App\Models\Coffre;
@@ -10,175 +11,118 @@ use App\Models\FamilyGroup;
 use App\Models\FamilyMember;
 use App\Models\ShareCoffre;
 use App\Models\User;
-use App\Services\Coffre\CleManagementService;
-use App\Services\Coffre\CoffreService;
-use App\Services\Crypto\RsaCryptoService;
 use App\Services\Famille\FamilyAccessRevocationService;
 use App\Services\Famille\FamilyMembershipService;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
+/**
+ * Groupe Famille. La clé du coffre familial est créée et chiffrée pour chaque
+ * membre dans le navigateur du propriétaire ; le serveur ne la voit jamais.
+ */
 class FamilleController extends Controller
 {
     public function __construct(
-        private readonly CleManagementService $cleManagement,
-        private readonly CoffreService $coffreService,
-        private readonly RsaCryptoService $asymmetric,
         private readonly FamilyAccessRevocationService $revocation,
         private readonly FamilyMembershipService $memberships,
         private readonly MailDeliveryInterface $mailDelivery,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $user = auth()->user();
-        $kek = SessionHelper::obtenirKek();
+        /** @var User $user */
+        $user = $request->user();
         $group = FamilyGroup::where('owner_id', $user->id)->with('members.user')->first();
-        $membership = FamilyMember::where('user_id', $user->id)
-            ->where('role', 'member')
-            ->with('group.owner')
-            ->first();
+        $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->with('group.owner')->first();
+        $familyGroup = $group ?? $membership?->group;
 
         $secretsPartages = collect();
-        $elementsFamiliaux = collect();
-
-        if ($membership || $group) {
-            $familyGroup = $group ?? $membership->group;
-
-            if ($familyGroup?->coffre_id && $kek) {
-                $coffreFamille = Coffre::find($familyGroup->coffre_id);
-                if ($coffreFamille) {
-                    try {
-                        if ($group) {
-                            $dataKey = $this->cleManagement
-                                ->dechiffrerDataKeyCoffre($coffreFamille->data_key_encrypted, $kek);
-                        } else {
-                            $share = ShareCoffre::where('coffre_id', $coffreFamille->id)
-                                ->where('destinataire_id', $user->id)
-                                ->actifs()
-                                ->first();
-                            $clePrivee = SessionHelper::obtenirClePrivee();
-                            $dataKey = $share
-                                ? $this->asymmetric->decrypterAvecClePrivee($share->data_key_destinataire_encrypted, $clePrivee)
-                                : null;
-                        }
-
-                        if (isset($dataKey)) {
-                            $elementsFamiliaux = $this->coffreService->listerElements($coffreFamille, $dataKey, $group ? null : $share->element_ids);
-                            sodium_memzero($dataKey);
-                        }
-                    } catch (\Exception $e) {
-                        // Ne jamais journaliser $dataKey, $kek ou le contenu déchiffré ici :
-                        // seul le fait de l'échec et l'utilisateur concerné sont utiles pour l'audit.
-                        Log::warning('Échec déchiffrement coffre familial — possible manipulation de données', [
-                            'user_id' => $user->id,
-                            'coffre_id' => $coffreFamille->id,
-                            'exception' => $e->getMessage(),
-                        ]);
-                    }
-                }
-            }
-
-            if ($group) {
-                $memberIds = $group->members->pluck('user_id')->toArray();
-                $secretsPartages = ShareCoffre::with(['coffre', 'proprietaire', 'destinataire'])
-                    ->where('proprietaire_id', $user->id)
-                    ->whereIn('destinataire_id', $memberIds)
-                    ->actifs()
-                    ->whereNotIn('coffre_id', array_filter([$familyGroup->coffre_id]))
-                    ->get()
-                    ->unique('coffre_id');
-            }
+        if ($group) {
+            $secretsPartages = ShareCoffre::with(['coffre', 'proprietaire', 'destinataire'])
+                ->where('proprietaire_id', $user->id)
+                ->whereIn('destinataire_id', $group->members->pluck('user_id'))
+                ->actifs()
+                ->whereNotIn('coffre_id', array_filter([$group->coffre_id]))
+                ->get()->unique('coffre_id');
         }
 
-        if ($kek) {
-            sodium_memzero($kek);
-        }
-
-        return view('famille.index', compact('user', 'group', 'membership', 'secretsPartages', 'elementsFamiliaux'));
+        return view('famille.index', [
+            'user' => $user,
+            'group' => $group,
+            'membership' => $membership,
+            'secretsPartages' => $secretsPartages,
+            'familyVaultId' => $familyGroup?->coffre_id,
+            'rotationRequise' => $group && $group->coffre_id
+                ? (bool) Coffre::whereKey($group->coffre_id)->value('rotation_requise') : false,
+        ]);
     }
 
-    /**
-     * @throws \SodiumException
-     */
-    public function creerGroupe(): RedirectResponse
+    /** Le navigateur a généré la clé du coffre Famille et l'a chiffrée avec la KEK du propriétaire. */
+    public function creerGroupe(Request $request): JsonResponse
     {
-        $user = auth()->user();
+        $request->validate(ClientCryptoRules::envelopeV1('data_key_encrypted', 44));
+        /** @var User $user */
+        $user = $request->user();
 
         if (FamilyGroup::where('owner_id', $user->id)->exists()) {
-            return back()->with('toast', ['type' => 'error', 'titre' => 'Erreur', 'message' => 'Vous avez déjà un groupe famille.']);
+            return response()->json(['message' => 'Vous avez déjà un groupe famille.'], 409);
         }
 
-        $kek = SessionHelper::obtenirKek();
-        $coffre = $this->coffreService->creerCoffre($user, [
-            'nom' => 'Famille',
-            'couleur' => '#2d9fd4',
-        ], $kek);
-        sodium_memzero($kek);
-
-        $group = FamilyGroup::create([
-            'owner_id' => $user->id,
-            'nom' => 'Ma famille',
-            'coffre_id' => $coffre->id,
-        ]);
-
-        FamilyMember::create([
-            'family_group_id' => $group->id,
-            'user_id' => $user->id,
-            'role' => 'owner',
-            'joined_at' => now(),
-        ]);
-
+        DB::transaction(function () use ($user, $request): void {
+            $coffre = Coffre::create([
+                'user_id' => $user->id,
+                'nom' => 'Famille',
+                'couleur' => '#2d9fd4',
+                'data_key_encrypted' => $request->input('data_key_encrypted'),
+            ]);
+            $group = FamilyGroup::create(['owner_id' => $user->id, 'nom' => 'Ma famille', 'coffre_id' => $coffre->id]);
+            FamilyMember::create(['family_group_id' => $group->id, 'user_id' => $user->id, 'role' => 'owner', 'joined_at' => now()]);
+        });
         ActivityLogService::log('famille_groupe_cree', 'Groupe famille créé avec coffre familial');
+        session()->flash('toast', ['type' => 'success', 'titre' => 'Groupe créé !', 'message' => 'Votre coffre familial est prêt. Invitez vos membres.']);
 
-        return back()->with('toast', ['type' => 'success', 'titre' => 'Groupe créé !', 'message' => 'Votre coffre familial est prêt. Invitez vos membres.']);
+        return response()->json(['redirect' => route('famille.index')], 201);
     }
 
-    /**
-     * @throws \SodiumException
-     */
-    public function inviter(Request $request): RedirectResponse
+    /** Clé publique du futur membre, pour chiffrer la clé du coffre Famille dans le navigateur. */
+    public function destinataire(Request $request): JsonResponse
     {
-        $request->validate(['email' => ['required', 'email']]);
+        $request->validate(['email' => ['required', 'email', 'max:255']]);
+        /** @var User $user */
+        $user = $request->user();
+        $group = FamilyGroup::where('owner_id', $user->id)->firstOrFail();
+        $recipient = $this->memberships->candidate($group, $user, (string) $request->input('email'));
+        $vault = $user->coffres()->findOrFail($group->coffre_id);
 
-        $user = auth()->user();
+        return response()->json([
+            'destinataire' => ['id' => $recipient->id, 'name' => $recipient->name, 'email' => $recipient->email, 'public_key' => $recipient->clesUser->public_key],
+            'coffre' => ['id' => $vault->id, 'data_key_encrypted' => $vault->data_key_encrypted],
+        ]);
+    }
+
+    public function inviter(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'data_key_encrypted' => ['required', 'string', 'regex:'.SendShareInvitationRequest::WRAPPED_KEY],
+        ]);
+        /** @var User $user */
+        $user = $request->user();
         $group = FamilyGroup::where('owner_id', $user->id)->with('members')->firstOrFail();
-
-        if ($group->isFull()) {
-            return back()->with('toast', ['type' => 'error', 'titre' => 'Limite atteinte', 'message' => 'Votre groupe est complet (6 membres maximum).']);
-        }
-
-        $destinataire = User::where('email', $request->email)->first();
-
-        if (! $destinataire) {
-            return back()->with('toast', ['type' => 'error', 'titre' => 'Utilisateur introuvable', 'message' => 'Cet email n\'est pas enregistré sur Soldier.']);
-        }
-
-        if ($destinataire->id === $user->id) {
-            return back()->with('toast', ['type' => 'error', 'titre' => 'Erreur', 'message' => 'Vous ne pouvez pas vous inviter vous-même.']);
-        }
-
-        if (FamilyMember::where('family_group_id', $group->id)->where('user_id', $destinataire->id)->exists()) {
-            return back()->with('toast', ['type' => 'error', 'titre' => 'Déjà membre', 'message' => 'Cet utilisateur est déjà dans votre groupe.']);
-        }
-
-        $kek = SessionHelper::obtenirKek();
-        try {
-            $this->memberships->add($group, $destinataire, $kek);
-        } finally {
-            sodium_memzero($kek);
-        }
+        $destinataire = $this->memberships->candidate($group, $user, (string) $request->input('email'));
+        $this->memberships->add($group, $destinataire, (string) $request->input('data_key_encrypted'));
 
         $this->mailDelivery->send($user->email, new MembreFamilleAjouteMail($user, $destinataire));
         $this->mailDelivery->send($destinataire->email, new MembreInviteFamilleMail($user, $destinataire));
+        ActivityLogService::log('famille_membre_invite', "Membre ajouté : {$destinataire->email}");
+        session()->flash('toast', ['type' => 'success', 'titre' => 'Membre ajouté', 'message' => "{$destinataire->name} a été ajouté à votre groupe."]);
 
-        ActivityLogService::log('famille_membre_invite', "Membre ajouté : {$request->email}");
-
-        return back()->with('toast', ['type' => 'success', 'titre' => 'Membre ajouté', 'message' => "{$destinataire->name} a été ajouté à votre groupe."]);
+        return response()->json(['redirect' => route('famille.index')], 201);
     }
 
     public function retirer(FamilyMember $member): RedirectResponse
@@ -192,7 +136,6 @@ class FamilleController extends Controller
 
         $nom = $member->user->name;
         $this->revocation->remove($member);
-
         ActivityLogService::log('famille_membre_retire', "Membre retiré : {$nom}");
 
         return back()->with('toast', ['type' => 'warning', 'titre' => 'Membre retiré', 'message' => "{$nom} a été retiré du groupe."]);
@@ -203,7 +146,6 @@ class FamilleController extends Controller
         $user = auth()->user();
         $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->firstOrFail();
         $this->revocation->remove($membership);
-
         ActivityLogService::log('famille_quitte', 'A quitté le groupe famille');
 
         return redirect()->route('famille.index')->with('toast', ['type' => 'info', 'titre' => 'Groupe quitté', 'message' => 'Vous avez quitté le groupe famille.']);

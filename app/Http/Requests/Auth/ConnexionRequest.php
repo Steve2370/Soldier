@@ -10,12 +10,14 @@ class ConnexionRequest extends FormRequest
     {
         return true;
     }
+
     public function rules(): array
     {
         return [
             'password' => ['required', 'string'],
-            'master_password' => ['required', 'string'],
             'remember' => ['boolean'],
+            // Le master password n'est plus jamais envoyé au serveur.
+            'master_password' => ['prohibited'],
         ];
     }
 
@@ -23,7 +25,6 @@ class ConnexionRequest extends FormRequest
     {
         return [
             'password.required' => 'Le mot de passe est obligatoire.',
-            'master_password.required' => 'Le master password est obligatoire.',
         ];
     }
 }
