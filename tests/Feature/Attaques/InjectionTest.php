@@ -42,7 +42,7 @@ class InjectionTest extends LegacySchemaAuditTestCase
         $this->postJson('/api/v2/auth/login', ['email' => $payload, 'password' => $payload]);
         $this->assertGuest();
         $this->admin();
-        $html = $this->get('/admin/logs?'.http_build_query(['search' => $payload, 'action' => $payload, 'user' => $payload]))->assertOk()->getContent();
+        $html = $this->get('/admin/logs?'.http_build_query(['q' => $payload, 'categorie' => $payload, 'date_from' => $payload, 'user_id' => $payload, 'search' => $payload, 'action' => $payload, 'user' => $payload]))->assertOk()->getContent();
         self::assertStringNotContainsString($user->password, $html);
         $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
@@ -52,7 +52,7 @@ class InjectionTest extends LegacySchemaAuditTestCase
         $attack = '<script>alert(1)</script><img src=x onerror=alert(2)>';
         $this->user(['name' => $attack]);
         $this->admin();
-        foreach (['/admin', '/admin/logs', '/settings'] as $page) {
+        foreach (['/admin', '/admin/logs', '/admin/utilisateurs', '/admin/en-direct', '/admin/courriels', '/settings'] as $page) {
             $this->get($page)->assertDontSee('<script>alert(1)', false)->assertDontSee('<img src=x', false);
         }
     }

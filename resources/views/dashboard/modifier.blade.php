@@ -22,8 +22,8 @@
             <div x-show="chargement" class="s-mono" style="font-size: 0.8rem; color: var(--neon-soft); padding: 12px 0;">Déchiffrement dans ce navigateur…</div>
             <form x-ref="formulaire" x-show="!chargement" x-cloak @submit.prevent="enregistrer($event)" novalidate>
 
-                <div style="background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px;">
-                    <div style="width: 46px; height: 46px; border-radius: 12px; background: #0e1a27; border: 1px solid rgba(79,195,247,0.4); box-shadow: 0 0 18px rgba(79,195,247,.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; color: var(--accent-bright);">
+                <div style="background: rgb(var(--c-champ) / 0.9); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px;">
+                    <div style="width: 46px; height: 46px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid rgb(var(--c-bleu) / 0.4); box-shadow: 0 0 18px rgb(var(--c-bleu) / .3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; color: var(--accent-bright);">
                         <img x-show="faviconUrl" :src="faviconUrl" style="width: 28px; height: 28px; object-fit: contain;" x-on:error="faviconUrl = ''">
                         <div class="flex" x-show="!faviconUrl" style="width: 100%; height: 100%; align-items: center; justify-content: center;">
                             @php
@@ -43,7 +43,7 @@
                         <div style="font-weight: 700; font-size: 0.9375rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="label || 'Nom du service'"></div>
                         <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;" x-text="urlAffichee || '{{ ucfirst($element->type) }}'"></div>
                     </div>
-                    <span style="display: inline-flex; align-items: center; background: rgba(79,195,247,0.15); border: 1px solid rgba(79,195,247,0.3); border-radius: 20px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; color: var(--accent-bright); flex-shrink: 0;">Modification</span>
+                    <span style="display: inline-flex; align-items: center; background: rgb(var(--c-bleu) / 0.15); border: 1px solid rgb(var(--c-bleu) / 0.3); border-radius: 20px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; color: var(--accent-bright); flex-shrink: 0;">Modification</span>
                 </div>
 
                 <div style="margin-bottom: 18px;">
@@ -104,7 +104,7 @@
                         <div x-show="motDePasse.length > 0" style="margin-top: 8px;" x-transition>
                             <div style="display: flex; gap: 3px; height: 4px; margin-bottom: 5px;">
                                 <template x-for="i in 5" :key="i">
-                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }"></div>
+                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: 'var(--ligne)', boxShadow: 'none' }"></div>
                                 </template>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.72rem;">
@@ -225,7 +225,7 @@
                     </div>
                 @endif
 
-                <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-top: 18px; border-top: 1px solid #12202e;">
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--ligne);">
                     <a href="{{ route('services.afficher', $element->id) }}" class="btn-secondary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         Annuler
@@ -246,8 +246,8 @@
     @include('dashboard.partials.form-styles')
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .icon-btn { width: 34px; height: 34px; background: rgba(8,16,26,0.8); border: 1px solid #22364a; border-radius: 8px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
-        .icon-btn:hover { color: #fff; border-color: var(--accent-bright); background: rgba(79,195,247,0.12); box-shadow: 0 0 14px rgba(79,195,247,.35); }
+        .icon-btn { width: 34px; height: 34px; background: rgb(var(--c-carte) / 0.8); border: 1px solid var(--trait); border-radius: 8px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+        .icon-btn:hover { color: var(--text-fort); border-color: var(--accent-bright); background: rgb(var(--c-bleu) / 0.12); box-shadow: 0 0 14px rgb(var(--c-bleu) / .35); }
     </style>
 
 @endsection

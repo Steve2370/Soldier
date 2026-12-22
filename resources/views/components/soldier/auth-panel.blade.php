@@ -14,7 +14,7 @@
     @if($title || $neon)
         <h2 style="display: flex; flex-direction: column; gap: 10px; font-weight: 400; line-height: 1.15;">
             @if($title)
-                <span style="font-size: clamp(15px, 1.3vw, 18px); letter-spacing: .28em; color: #dde7f1;">{{ $title }}</span>
+                <span style="font-size: clamp(15px, 1.3vw, 18px); letter-spacing: .28em; color: var(--text-secondary);">{{ $title }}</span>
             @endif
             @if($neon)
                 <span class="s-neon s-neon-flicker" data-scramble data-scramble-loop="12" style="font-size: clamp(30px, 3.4vw, 48px);">{{ $neon }}</span>
@@ -24,5 +24,5 @@
 
     {{ $slot }}
 
-    <p class="s-mono" style="font-size: 12px; letter-spacing: .14em; color: #8fb4cc;">ARGON2ID <span style="color: var(--accent);">◆</span> AES-256-GCM <span style="color: var(--accent);">◆</span> RSA-4096</p>
+    <p class="s-mono" style="font-size: 12px; letter-spacing: .14em; color: var(--text-muted);">ARGON2ID <span style="color: var(--accent);">◆</span> AES-256-GCM <span style="color: var(--accent);">◆</span> RSA-4096</p>
 </aside>

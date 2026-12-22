@@ -205,7 +205,7 @@ class AuthController extends Controller
         Auth::login($user, $remember);
         $request->session()->regenerate();
         SessionHelper::marquerMfaVerifie();
-        ActivityLogService::log('connexion_mfa', 'Connexion avec MFA validé', $userId);
+        ActivityLogService::log('connexion_mfa', 'Connexion avec MFA validé', $userId, ['via' => $via]);
         if ($via === 'password') {
             $this->notifierConnexion($request, $user);
         }
@@ -308,7 +308,6 @@ class AuthController extends Controller
 
         SessionHelper::effacer();
         session()->forget(['oauth_login', 'oauth_new_user']);
-        ActivityLogService::log('connexion_oauth', 'Connexion via '.ucfirst($provider), $user->id);
 
         // OAuth est un premier facteur comme un autre : le MFA du compte s'applique.
         if ($this->mfaChallenge->required($user)) {
@@ -324,6 +323,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        ActivityLogService::log('connexion_oauth', 'Connexion via '.ucfirst($provider), $user->id);
 
         return $this->versCoffre($request, $user);
     }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="h-full">
+<html lang="fr" class="h-full" data-theme="{{ \App\Helpers\Theme::name() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,12 +10,13 @@
     @if(in_array('vault.unlocked', request()->route()?->gatherMiddleware() ?? [], true))
         <meta name="soldier-vault-page" content="1">
     @endif
-    <meta name="theme-color" content="#02050a">
+    <meta name="theme-color" content="{{ \App\Helpers\Theme::background() }}">
     <title>@yield('title', 'Soldier') Password Manager</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=999">
     <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=999">
     <link rel="apple-touch-icon" href="{{ asset('assets/Soldier-Logotype.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
+    @stack('head')
 </head>
 
 <body x-data="{ mobileMenu: false }" class="s-grid-bg">
@@ -38,7 +39,7 @@
     </div>
 
     <div x-show="mobileMenu" @click="mobileMenu = false"
-         style="position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 39;"
+         style="position: fixed; inset: 0; background: var(--voile); z-index: 39;"
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0"
          x-transition:enter-end="opacity-100"
@@ -54,6 +55,9 @@
         </div>
 
         <nav style="padding: 4px 0 10px; flex: 1; overflow-y: auto;">
+            @if(request()->routeIs('admin.*'))
+                @include('layouts.partials.admin-nav')
+            @else
             <div class="nav-section-label">Principal</div>
 
             <a href="{{ route('dashboard') }}" @click="mobileMenu = false" class="nav-item {{ request()->routeIs('dashboard') || request()->routeIs('services.*') ? 'active' : '' }}">
@@ -93,24 +97,23 @@
 
             @if(auth()->user()->is_admin)
                 <div class="nav-section-label">Administration</div>
-                <a href="{{ route('admin.index') }}" @click="mobileMenu = false" class="nav-item {{ request()->routeIs('admin.index') ? 'active' : '' }}">
+                <a href="{{ route('admin.index') }}" @click="mobileMenu = false" class="nav-item">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/></svg>
-                    Panel Admin
+                    Administration
                 </a>
-                <a href="{{ route('admin.logs') }}" @click="mobileMenu = false" class="nav-item {{ request()->routeIs('admin.logs*') ? 'active' : '' }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-                    Logs d'activité
-                </a>
+            @endif
             @endif
         </nav>
 
-        <div style="padding: 12px 12px 16px; border-top: 1px solid #12202e; display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1;">
+        <div style="padding: 12px 12px 16px; border-top: 1px solid var(--ligne); display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1;">
+            @unless(request()->routeIs('admin.*'))
             <a href="https://paypal.me/BriceSteve" target="_blank" rel="noopener noreferrer" class="card s-glow" style="padding: 12px 14px; display: flex; gap: 12px; align-items: center; color: var(--text-secondary); font-size: 0.72rem; line-height: 1.5; text-decoration: none;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f5c870" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/></svg>
-                <span>Soldier est gratuit.<br><span style="color: #8fd8ff;">Offrez moi un café 😄</span></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--teinte-jaune)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"/></svg>
+                <span>Soldier est gratuit.<br><span style="color: var(--teinte-bleu);">Offrez moi un café 😄</span></span>
             </a>
+            @endunless
             <div style="display: flex; align-items: center; gap: 10px; padding: 6px 4px 0;">
-                <div style="position: relative; width: 36px; height: 36px; border-radius: 50%; background: #12263a; color: #8fd8ff; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0;">
+                <div style="position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg-hover); color: var(--teinte-bleu); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0;">
                     <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;">
                         @if(auth()->user()->avatar)
                             <img src="{{ Storage::url(auth()->user()->avatar) }}" alt="" style="width: 100%; height: 100%; object-fit: cover;">
@@ -120,7 +123,7 @@
                             {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                         @endif
                     </div>
-                    <span style="position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--neon); border: 2px solid #03080e;"></span>
+                    <span style="position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--neon); border: 2px solid var(--bg-surface);"></span>
                 </div>
                 <div style="overflow: hidden; flex: 1; min-width: 0;">
                     <div style="font-size: 0.78rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ auth()->user()->name }}</div>
@@ -141,6 +144,7 @@
 <main class="{{ Auth::check() ? 'main-content' : '' }}">
     @auth
         <div class="app-topbar">
+            <x-soldier.theme-toggle />
             <span class="s-chip s-chip-ok" data-zk-status><span class="s-dot" aria-hidden="true"></span><span data-zk-status-text>Coffre déverrouillé</span></span>
             <span class="s-session-label">Verrouillage auto <b id="s-session-left">15:00</b></span>
             <button type="button" data-zk-lock class="btn-secondary" style="min-height: 38px; padding: 0 14px; font-size: 0.72rem;" title="Effacer les clés de ce navigateur ; le master password sera redemandé">

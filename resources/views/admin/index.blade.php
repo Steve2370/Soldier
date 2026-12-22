@@ -1,379 +1,75 @@
-@extends('layouts.app')
+@extends('layouts.admin')
+@section('title', 'Vue d’ensemble, administration')
+@use('App\Services\Insights\Format')
 
-@section('content')
-<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-    .admin-dashboard { --bg-card: rgba(4,10,16,0.9); --border-primary: var(--border); }
-    .admin-dashboard table thead tr { background: rgba(79,195,247,0.04) !important; }
-    .admin-dashboard table th { font-family: var(--font-mono); letter-spacing: .14em; font-weight: 400 !important; font-size: .66rem !important; }
-    .admin-dashboard tbody tr { transition: background .2s; }
-    .admin-dashboard tbody tr:hover { background: rgba(79,195,247,0.04); }
-    .admin-panel { background: var(--bg-card); border: 1px solid var(--border-primary); border-radius: 16px; position: relative; overflow: hidden; }
-    .admin-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border: 1px solid var(--border); border-radius: 14px; background: rgba(4,10,16,.85); }
-    .admin-tab { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 18px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--text-muted); font-family: var(--font-display); font-size: .8rem; cursor: pointer; transition: color .2s, background .2s, border-color .2s, box-shadow .2s; }
-    .admin-tab:hover { color: var(--text-primary); background: rgba(79,195,247,.06); }
-    .admin-tab.is-active { color: #e6f7ff; background: rgba(45,159,212,.16); border-color: rgba(79,195,247,.45); box-shadow: 0 0 18px rgba(79,195,247,.22); }
-    .admin-tab-count { font-family: var(--font-mono); font-size: .68rem; padding: 1px 8px; border-radius: 999px; background: rgba(79,195,247,.12); color: #8fd8ff; border: 1px solid rgba(79,195,247,.3); }
-    .admin-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .admin-stat { padding: 20px; }
-    .admin-stat-bar { height: 3px; border-radius: 3px; margin-top: 14px; background: #12202e; overflow: hidden; }
-    .admin-stat-bar > span { display: block; height: 100%; width: 100%; transform-origin: left; animation: admin-bar 1.4s cubic-bezier(.2,.8,.2,1) backwards; }
-    @keyframes admin-bar { from { transform: scaleX(0); } }
-    .admin-charts { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
-    .admin-dashboard summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--border-bright); font-size: .78rem; }
-    .admin-dashboard summary::-webkit-details-marker { display: none; }
-    .admin-dashboard details[open] > summary { border-color: rgba(79,195,247,.5); }
-    @media (max-width: 1100px) { .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-charts { grid-template-columns: 1fr; } }
-    .admin-users-table th, .admin-users-table td { padding: 12px 8px !important; }
-    .admin-users-table td { overflow-wrap: anywhere; }
-    .admin-users-table td:last-child { min-width: 210px !important; }
-    .admin-users-table summary { white-space: normal; }
-    @media (max-width: 1100px) {
-        .admin-users-table, .admin-users-table tbody { display: block; }
-        .admin-users-table thead { display: none; }
-        .admin-users-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; }
-        .admin-users-table td { display: block; min-width: 0 !important; }
-        .admin-users-table td:first-child, .admin-users-table td:nth-child(2), .admin-users-table td:last-child { grid-column: 1 / -1; }
-        .admin-users-table td:last-child { min-width: 0 !important; }
-        .admin-users-table td::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: 0.65rem; text-transform: uppercase; margin-bottom: 6px; }
-    }
-</style>
-@php
-    $graphiques = [
-        'tab' => in_array(request('tab'), ['overview', 'users', 'famille', 'emails'], true) ? request('tab') : 'overview',
-        'inscriptions' => $inscriptionsParJour->map(fn ($item) => ['label' => date('d/m', strtotime($item->date)), 'value' => (int) $item->total])->values(),
-        'actions' => $actionsParType->map(fn ($item) => ['label' => $item->action, 'value' => (int) $item->total])->values(),
-    ];
-@endphp
-<div x-data="adminDashboard" data-props="{{ json_encode($graphiques) }}" class="admin-dashboard">
-    @if($errors->any())
-        <div role="alert" style="margin:0 0 20px;padding:16px;border:1px solid rgba(255,90,100,.5);background:rgba(255,90,100,.08);border-radius:12px;color:var(--text-primary);box-shadow:0 0 24px rgba(255,90,100,.15);">
-            @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
-        </div>
-    @endif
+@section('admin')
+    <x-admin.head title="Vue d’ensemble" sub="Trafic, comptes, coffres et sécurité, comparés à la période précédente de même durée." :period="$period" />
 
-    <div class="s-page-head">
-        <div>
-            <h1 style="margin-top: 10px;">Panel Admin</h1>
-            <p class="s-sub">Vue d'ensemble de Soldier</p>
+    <div class="adm-grid adm-hero">
+        <x-admin.tile label="Visiteurs" :value="Format::number($now['visiteurs'])" :change="Format::change($now['visiteurs'], $before['visiteurs'])" :series="$series['visiteurs']" />
+        <div class="adm-tile">
+            <p class="adm-label"><span class="s-dot" aria-hidden="true"></span> En ce moment</p>
+            <p class="adm-value">{{ Format::number($live['visiteurs']) }}</p>
+            <p class="adm-change">visiteur(s), dont {{ $live['comptes'] }} compte(s) connecté(s), en 5 minutes</p>
+            <a href="{{ route('admin.live') }}">Voir en direct →</a>
         </div>
-        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
-            <span class="s-chip s-chip-ok"><span class="s-dot" aria-hidden="true"></span> Système opérationnel</span>
-            <a href="{{ route('admin.logs') }}" class="btn-primary" style="text-decoration:none;">
-                Voir les logs →
-            </a>
+        <div class="adm-tile">
+            <p class="adm-label">Depuis le début</p>
+            <dl class="adm-facts">
+                <div><dt>Comptes</dt><dd>{{ Format::number($totals['comptes']) }}</dd></div>
+                <div><dt>Éléments chiffrés</dt><dd>{{ Format::number($totals['elements']) }}</dd></div>
+                <div><dt>Abonnés payants</dt><dd>{{ Format::number($totals['payants']) }}</dd></div>
+                <div><dt>Familles</dt><dd>{{ Format::number($totals['familles']) }}</dd></div>
+            </dl>
         </div>
     </div>
 
-    {{-- Tabs --}}
-    <div style="margin-bottom:24px;"><div class="admin-tabs">
-        <button type="button" @click="tab='overview'" class="admin-tab" :class="tab==='overview' ? 'is-active' : ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            Vue d'ensemble
-        </button>
-        <button type="button" @click="tab='users'" class="admin-tab" :class="tab==='users' ? 'is-active' : ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            Utilisateurs <span class="admin-tab-count">{{ $totalUsers }}</span>
-        </button>
-        <button type="button" @click="tab='famille'" class="admin-tab" :class="tab==='famille' ? 'is-active' : ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            Famille <span class="admin-tab-count">{{ $totalFamille }}</span>
-        </button>
-        <button type="button" @click="tab='emails'" class="admin-tab" :class="tab==='emails' ? 'is-active' : ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-            Emails
-        </button>
-    </div></div>
-
-    <div x-show="tab==='overview'" style="padding: 0 0 28px;">
-
-        <div class="admin-stats s-stagger">
+    <x-admin.panel title="À surveiller" note="Toutes périodes confondues">
+        <div class="adm-watch">
             @foreach([
-                ['label'=>'Total users','value'=>$totalUsers,'color'=>'#4fc3f7','icon'=>'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
-                ['label'=>'Nouveaux (7j)','value'=>$newUsersWeek,'color'=>'#3df5c0','icon'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>'],
-                ['label'=>'Actifs (30j)','value'=>$activeUsers30d,'color'=>'#f2b544','icon'=>'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'],
-                ['label'=>'Services','value'=>$totalServices,'color'=>'#6fd8ff','icon'=>'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'],
-                ['label'=>'Partages actifs','value'=>$totalShares,'color'=>'#7df7d2','icon'=>'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>'],
-            ] as $stat)
-            <div class="admin-panel s-hud admin-stat">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{ $stat['color'] }}" stroke-width="2" style="margin-bottom:10px; filter: drop-shadow(0 0 6px {{ $stat['color'] }});">{!! $stat['icon'] !!}</svg>
-                <div style="font-size:1.75rem; color:{{ $stat['color'] }}; text-shadow: 0 0 18px {{ $stat['color'] }}66;"><span data-countup>{{ $stat['value'] }}</span></div>
-                <div class="s-mono" style="font-size:0.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin-top:6px;">{{ $stat['label'] }}</div>
-                <div class="admin-stat-bar" aria-hidden="true"><span style="background: {{ $stat['color'] }}; box-shadow: 0 0 10px {{ $stat['color'] }};"></span></div>
-            </div>
+                ['ip_suspectes', 'IP suspectes (24 h)', route('admin.logins', ['periode' => '24h'])],
+                ['admins_sans_mfa', 'Admins sans Authenticator', route('admin.users', ['filtre' => 'admin'])],
+                ['paiements_en_retard', 'Abonnements impayés', route('admin.finances')],
+                ['abonnements_orphelins', 'Abonnements de comptes supprimés', route('admin.finances')],
+                ['coffres_a_renouveler', 'Clés Famille à renouveler', route('admin.families')],
+                ['elements_anciens', 'Éléments à rechiffrer (ancien format)', route('admin.vaults')],
+            ] as [$key, $label, $url])
+                <a href="{{ $url }}" class="{{ $watch[$key] ? 'is-alert' : '' }}"><span>{{ $label }}</span><b>{{ Format::number($watch[$key]) }}</b></a>
             @endforeach
         </div>
+    </x-admin.panel>
 
-        <div class="admin-charts">
-            <div class="admin-panel s-hud" style="padding:24px;">
-                <h3 style="font-size:0.9rem; color:var(--text-primary); margin-bottom:16px;">Inscriptions (30 derniers jours)</h3>
-                <canvas id="inscriptionsChart" height="160" style="display:block; width:100%; height:160px;"></canvas>
-            </div>
-            <div class="admin-panel s-hud" style="padding:24px;">
-                <h3 style="font-size:0.9rem; color:var(--text-primary); margin-bottom:16px;">Actions par type</h3>
-                <canvas id="actionsChart" height="160" style="display:block; width:100%; height:160px;"></canvas>
-            </div>
-        </div>
+    <x-admin.panel title="Évolution">
+        <x-admin.chart title="Évolution sur la période" :series="collect(['visiteurs' => 'Visiteurs', 'pages_vues' => 'Pages vues', 'inscriptions' => 'Inscriptions', 'actifs' => 'Comptes actifs', 'connexions' => 'Connexions', 'refus' => 'Connexions refusées', 'elements' => 'Éléments ajoutés'])->map(fn ($label, $key) => ['label' => $label, 'group' => $label, 'points' => $series[$key]])->values()->all()" />
+    </x-admin.panel>
 
-        <div class="admin-panel s-hud" style="padding:24px;">
-            <h3 style="font-size:0.9rem; color:var(--text-primary); margin-bottom:16px;">Activité récente</h3>
-            <table style="width:100%; border-collapse:collapse;">
-                <thead>
-                <tr style="border-bottom:1px solid var(--border-primary);">
-                    <th style="text-align:left; padding:8px 12px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">DATE</th>
-                    <th style="text-align:left; padding:8px 12px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">UTILISATEUR</th>
-                    <th style="text-align:left; padding:8px 12px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">ACTION</th>
-                    <th style="text-align:left; padding:8px 12px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">IP</th>
-                    <th style="text-align:left; padding:8px 12px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">DESCRIPTION</th>
-                </tr>
-                </thead>
-                <tbody>
-                @forelse($recentLogs as $log)
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
-                    <td style="padding:8px 12px; font-size:0.75rem; color:var(--text-muted);">{{ $log->created_at->format('d/m H:i') }}</td>
-                    <td style="padding:8px 12px; font-size:0.78rem; color:var(--text-primary);">{{ $log->user?->name ?? '—' }}</td>
-                    <td style="padding:8px 12px;"><span class="s-mono" style="background:rgba(79,195,247,0.1); color:#8fd8ff; border:1px solid rgba(79,195,247,.25); border-radius:6px; padding:2px 8px; font-size:0.68rem;">{{ $log->action }}</span></td>
-                    <td style="padding:8px 12px; font-size:0.75rem; color:var(--text-muted);">{{ $log->ip_address ?? '—' }}</td>
-                    <td style="padding:8px 12px; font-size:0.78rem; color:var(--text-secondary);">{{ Str::limit($log->description, 60) }}</td>
-                </tr>
-                @empty
-                <tr><td colspan="5" style="padding:24px; text-align:center; color:var(--text-muted);">Aucune activité récente</td></tr>
-                @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div class="adm-grid">
+        <x-admin.tile label="Visites" :value="Format::number($now['visites'])" :change="Format::change($now['visites'], $before['visites'])" />
+        <x-admin.tile label="Pages vues" :value="Format::number($now['pages_vues'])" :change="Format::change($now['pages_vues'], $before['pages_vues'])" :series="$series['pages_vues']" />
+        <x-admin.tile label="Durée d’une visite" :value="Format::duration($now['duree'])" :change="Format::change($now['duree'], $before['duree'])" />
+        <x-admin.tile label="Taux de rebond" :value="Format::percent($now['rebond'])" :change="Format::change($now['rebond'], $before['rebond'], true)" :good="-1" />
+        <x-admin.tile label="Inscriptions" :value="Format::number($now['inscriptions'])" :change="Format::change($now['inscriptions'], $before['inscriptions'])" :series="$series['inscriptions']" />
+        <x-admin.tile label="Comptes actifs" :value="Format::number($now['actifs'])" :change="Format::change($now['actifs'], $before['actifs'])" :series="$series['actifs']" />
+        <x-admin.tile label="Connexions" :value="Format::number($now['connexions'])" :change="Format::change($now['connexions'], $before['connexions'])" :series="$series['connexions']" />
+        <x-admin.tile label="Connexions refusées" :value="Format::number($now['refus'])" :change="Format::change($now['refus'], $before['refus'])" :good="-1" :series="$series['refus']" />
+        <x-admin.tile label="Éléments ajoutés" :value="Format::number($now['elements'])" :change="Format::change($now['elements'], $before['elements'])" :series="$series['elements']" />
+        <x-admin.tile label="Partages envoyés" :value="Format::number($now['partages'])" :change="Format::change($now['partages'], $before['partages'])" />
+        <x-admin.tile label="Nouveaux abonnements" :value="Format::number($now['abonnements'])" :change="Format::change($now['abonnements'], $before['abonnements'])" />
     </div>
+    @if($now['connexions'] === null || $before['connexions'] === null)
+        <p class="adm-note">Le journal garde 90 jours : les connexions et les comptes actifs ne remontent pas plus loin, et la courbe est vide avant.</p>
+    @endif
 
-    {{-- ══ ONGLET USERS ══ --}}
-    <div x-show="tab==='users'" style="padding: 0 0 28px;">
-        <p style="color:var(--text-secondary);margin-bottom:16px;">L’accès Famille offert est indépendant de Stripe. Son retrait ne résilie aucun abonnement payé. Sans abonnement payé, les membres du groupe perdent leur accès ; les coffres du propriétaire sont conservés.</p>
-        <div class="admin-panel" style="overflow-x:auto;">
-            <table class="admin-users-table" style="width:100%; border-collapse:collapse;">
-                <thead>
-                <tr style="background:rgba(255,255,255,0.03); border-bottom:1px solid var(--border-primary);">
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">UTILISATEUR</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">EMAIL</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">INSCRIPTION</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">FORFAIT</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">AUTH</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">MFA</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">SERVICES</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">ADMIN</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">ACTIONS</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach($users as $u)
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
-                    <td data-label="Utilisateur" style="padding:12px 16px;">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#12263a,#1d5b80); border:1px solid rgba(79,195,247,.45); display:flex; align-items:center; justify-content:center; font-size:0.8rem; color:#e6f7ff; overflow:hidden; flex-shrink:0;">
-                                @if($u->avatar)
-                                    <img src="{{ Storage::url($u->avatar) }}" style="width:100%;height:100%;object-fit:cover;">
-                                @elseif($u->avatar_url)
-                                    <img src="{{ $u->avatar_url }}" style="width:100%;height:100%;object-fit:cover;">
-                                @else
-                                    {{ strtoupper(substr($u->name, 0, 1)) }}
-                                @endif
-                            </div>
-                            <span style="font-size:0.85rem; color:var(--text-primary); font-weight:600;">{{ $u->name }}</span>
-                        </div>
-                    </td>
-                    <td data-label="Email" style="padding:12px 16px; font-size:0.82rem; color:var(--text-muted);">{{ $u->email }}</td>
-                    <td data-label="Inscription" style="padding:12px 16px; font-size:0.78rem; color:var(--text-muted);">{{ $u->created_at->format('d/m/Y') }}</td>
-                    <td data-label="Forfait" style="padding:12px 16px;">
-                        @if($u->isFamilySubscriber())
-                            <span class="badge badge-info">Famille payé</span>
-                        @endif
-                        @if($u->family_granted_at)
-                            <span class="badge badge-warning">Famille offert</span>
-                        @elseif(!$u->isFamilySubscriber() && $u->familyMembership)
-                            <span style="color:var(--text-muted); font-size:0.78rem;">Membre d’un groupe</span>
-                        @elseif(!$u->isFamilySubscriber())
-                            <span class="badge">Free</span>
-                        @endif
-                    </td>
-                    <td data-label="Connexion" style="padding:12px 16px; font-size:0.78rem; color:var(--text-muted);">{{ $u->oauth_provider ? ucfirst($u->oauth_provider) : 'Email' }}</td>
-                    <td data-label="MFA" style="padding:12px 16px;">
-                        @if($u->mfa_email_enabled || $u->totp_enabled)
-                            <span style="color:var(--neon); font-size:0.78rem;">✓ Actif</span>
-                        @else
-                            <span style="color:var(--text-muted); font-size:0.78rem;">—</span>
-                        @endif
-                    </td>
-                    <td data-label="Services" style="padding:12px 16px; font-size:0.82rem; color:var(--text-primary); font-weight:600;">
-                        {{ $u->coffres->sum('elements_count') }}
-                    </td>
-                    <td data-label="Rôle" style="padding:12px 16px;">
-                        @if($u->is_admin)
-                            <span class="badge badge-warning">Admin</span>
-                        @else
-                            <span style="color:var(--text-muted); font-size:0.78rem;">—</span>
-                        @endif
-                    </td>
-                    <td data-label="Actions" style="padding:12px 16px; min-width:240px; color:var(--text-primary);">
-                        @if($u->family_granted_at)
-                            <details>
-                                <summary style="cursor:pointer;">Retirer l’accès offert</summary>
-                                <form method="POST" action="{{ route('admin.users.family-grant.destroy', $u) }}" style="margin:12px 0;">
-                                    @csrf @method('DELETE')
-                                    <label><input type="checkbox" name="confirmation" value="1" required> Confirmer le retrait pour {{ $u->email }}. L’abonnement payé, s’il existe, sera conservé.</label>
-                                    <button type="submit" class="btn-secondary" style="margin-top:8px;">Retirer l’accès offert</button>
-                                </form>
-                            </details>
-                        @else
-                            <form method="POST" action="{{ route('admin.users.family-grant.store', $u) }}">
-                                @csrf @method('PUT')
-                                <button type="submit" class="btn-secondary">Offrir le forfait Famille</button>
-                            </form>
-                        @endif
-                        <form method="POST" action="{{ route('admin.users.sessions.fermer', $u) }}" style="margin-top:12px;">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="btn-secondary">Fermer les sessions</button>
-                        </form>
-                        @if($u->id !== auth()->id())
-                            <details style="margin-top:12px;">
-                                <summary style="color:var(--danger);border-color:rgba(255,90,100,.35);cursor:pointer;">Supprimer le compte</summary>
-                                <form method="POST" action="{{ route('admin.users.supprimer', $u) }}" style="margin-top:12px;">
-                                    @csrf @method('DELETE')
-                                    <p>Suppression définitive de {{ $u->name }}, de ses coffres et de ses partages. Cette action est irréversible et ne résilie aucun paiement.</p>
-                                    <label for="delete-email-{{ $u->id }}">Recopiez {{ $u->email }} pour confirmer :</label>
-                                    <input id="delete-email-{{ $u->id }}" name="confirmation_email" type="email" required autocomplete="off" class="input" style="margin:8px 0;">
-                                    <button type="button" class="btn-secondary" data-close-details>Annuler</button>
-                                    <button type="submit" class="btn-danger">Supprimer définitivement</button>
-                                </form>
-                            </details>
-                        @else
-                            <p style="font-size:0.75rem;color:var(--text-muted);margin-top:8px;">Votre compte ne peut pas être supprimé ici.</p>
-                        @endif
-                    </td>
-                </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div>
+    <div class="adm-cols">
+        <x-admin.panel title="Pages les plus vues" note="Pages vues"><x-admin.bars :rows="$pages" /></x-admin.panel>
+        <x-admin.panel title="Provenance" note="Visites"><x-admin.bars :rows="$sources" /></x-admin.panel>
+        <x-admin.panel title="Pays" note="Visites">
+            <x-admin.bars :rows="array_map(fn ($r) => ['label' => $r['label'] ?? 'Inconnu', 'country' => strlen((string) $r['label']) === 2 ? $r['label'] : null, 'value' => $r['value']], $countries)" />
+            @unless($geoip)
+                <p class="adm-note">Base de pays non installée. Sur le serveur : <code>php artisan soldier:mettre-a-jour-pays</code></p>
+            @endunless
+        </x-admin.panel>
+        <x-admin.panel title="Appareils et navigateurs" note="Visites"><x-admin.bars :rows="$devices" /><hr class="adm-rule"><x-admin.bars :rows="$browsers" /></x-admin.panel>
     </div>
-
-    {{-- ══ ONGLET FAMILLE ══ --}}
-    <div x-show="tab==='famille'" style="padding: 0 0 28px;">
-        <div class="admin-panel" style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; min-width:600px;">
-                <thead>
-                <tr style="background:rgba(255,255,255,0.03); border-bottom:1px solid var(--border-primary);">
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">PROPRIÉTAIRE</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">GROUPE</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">MEMBRES</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">CRÉÉ LE</th>
-                    <th style="text-align:left; padding:12px 16px; font-size:0.75rem; color:var(--text-muted); font-weight:600;">STATUT</th>
-                </tr>
-                </thead>
-                <tbody>
-                @forelse($familyGroups as $group)
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
-                    <td style="padding:12px 16px;">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#12263a,#1d5b80); border:1px solid rgba(79,195,247,.45); display:flex; align-items:center; justify-content:center; font-size:0.8rem; color:#e6f7ff; overflow:hidden; flex-shrink:0;">
-                                @if($group->owner->avatar)
-                                    <img src="{{ Storage::url($group->owner->avatar) }}" style="width:100%;height:100%;object-fit:cover;">
-                                @elseif($group->owner->avatar_url)
-                                    <img src="{{ $group->owner->avatar_url }}" style="width:100%;height:100%;object-fit:cover;">
-                                @else
-                                    {{ strtoupper(substr($group->owner->name, 0, 1)) }}
-                                @endif
-                            </div>
-                            <div>
-                                <div style="font-size:0.85rem; font-weight:600; color:var(--text-primary);">{{ $group->owner->name }}</div>
-                                <div style="font-size:0.72rem; color:var(--text-muted);">{{ $group->owner->email }}</div>
-                            </div>
-                        </div>
-                    </td>
-                    <td style="padding:12px 16px; font-size:0.85rem; color:var(--text-primary);">{{ $group->nom }}</td>
-                    <td style="padding:12px 16px;">
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="font-size:0.875rem; color:var(--text-primary);">{{ $group->members->count() }}</span>
-                            <span style="font-size:0.78rem; color:var(--text-muted);">/ 6</span>
-                            <div style="flex:1; max-width:60px; background:rgba(255,255,255,0.05); border-radius:4px; height:4px; overflow:hidden;">
-                                <div style="background:var(--neon); box-shadow:0 0 8px rgba(61,245,192,.8); height:100%; width:{{ min(100, ($group->members->count() / 6) * 100) }}%;"></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td style="padding:12px 16px; font-size:0.78rem; color:var(--text-muted);">{{ $group->created_at->format('d/m/Y') }}</td>
-                    <td style="padding:12px 16px;">
-                        @if($group->owner->hasFamilyPlan())
-                            <span class="badge badge-success">Actif</span>
-                        @else
-                            <span class="badge badge-danger">Inactif</span>
-                        @endif
-                    </td>
-                </tr>
-                @empty
-                <tr><td colspan="5" style="padding:32px; text-align:center; color:var(--text-muted);">Aucun groupe famille</td></tr>
-                @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- ══ ONGLET EMAILS ══ --}}
-    <div x-show="tab==='emails'" style="padding: 0 0 28px;" x-data="{ destinataire: 'tous' }">
-        <div style="max-width:680px;">
-            <div style="margin-bottom:24px;">
-                <h2 style="font-size:1rem; color:var(--text-primary); margin-bottom:4px;">Envoyer un email</h2>
-                <p style="font-size:0.8rem; color:var(--text-muted);">Envoyez un message à vos utilisateurs depuis le panel admin.</p>
-            </div>
-
-            <div class="admin-panel s-orbit-border" style="padding:28px;">
-                <form method="POST" action="{{ route('admin.mail.envoyer') }}">
-                    @csrf
-
-                    <div style="margin-bottom:20px;">
-                        <label style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px; display:block;">Destinataires</label>
-                        <div style="display:flex; gap:20px; flex-wrap:wrap;">
-                            @foreach(['tous' => 'Tous les utilisateurs', 'abonnes' => 'Abonnés Famille', 'user' => 'Utilisateur spécifique'] as $val => $label)
-                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;" @click="destinataire='{{ $val }}'">
-                                <div :style="destinataire==='{{ $val }}' ? 'width:18px;height:18px;border-radius:50%;border:2px solid var(--accent-bright);background:var(--accent);box-shadow:0 0 12px rgba(79,195,247,.6);display:flex;align-items:center;justify-content:center;flex-shrink:0;' : 'width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.2);background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;'">
-                                    <div x-show="destinataire==='{{ $val }}'" style="width:8px;height:8px;border-radius:50%;background:#fff;"></div>
-                                </div>
-                                <input type="radio" name="destinataire" value="{{ $val }}" x-model="destinataire" style="display:none;">
-                                <span style="font-size:0.875rem; color:var(--text-primary);">{{ $label }}</span>
-                            </label>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div x-show="destinataire==='user'" style="margin-bottom:20px;">
-                        <label>Choisir l'utilisateur</label>
-                        <select name="user_id" class="input" style="cursor:pointer;">
-                            <option value="">Sélectionner un utilisateur...</option>
-                            @foreach($users as $u)
-                            <option value="{{ $u->id }}">{{ $u->name }} — {{ $u->email }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label>Sujet</label>
-                        <input type="text" name="sujet" class="input" placeholder="Objet de l'email..." required>
-                    </div>
-
-                    <div style="margin-bottom:24px;">
-                        <label>Message</label>
-                        <textarea name="contenu" class="input" rows="8" placeholder="Rédigez votre message ici..." required style="resize:vertical; min-height:160px; line-height:1.6;"></textarea>
-                    </div>
-
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                        <p style="font-size:0.75rem; color:var(--text-muted);">
-                            L'email sera envoyé depuis <strong style="color:var(--text-secondary);">noreply@soldierkey.com</strong>
-                        </p>
-                        <button type="submit" class="btn-primary">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                            Envoyer
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-</div>
-
+    <p class="adm-note">Mesure anonyme : sans cookie, sans adresse IP enregistrée. Les robots, les admins et les navigateurs qui demandent à ne pas être suivis ne sont pas comptés.@if($geoip) Pays : <a href="https://db-ip.com" rel="noopener noreferrer">IP Geolocation by DB-IP</a>.@endif</p>
 @endsection

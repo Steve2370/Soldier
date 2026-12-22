@@ -14,12 +14,12 @@
     }
 @endphp
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="{{ \App\Helpers\Theme::name() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#02050a">
+    <meta name="theme-color" content="{{ \App\Helpers\Theme::background() }}">
     <title>@yield('title') · Soldier</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     {!! $soldierStyles !!}

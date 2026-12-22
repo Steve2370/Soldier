@@ -13,6 +13,7 @@ use App\Services\Billing\CashierFamilyBillingGateway;
 use App\Services\Billing\Contracts\FamilyBillingGateway;
 use App\Services\Coffre\Contracts\ElementPayloadInterface;
 use App\Services\Coffre\ElementPayload;
+use App\Services\Insights\GeoIp;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use App\Services\Notifications\MailDelivery;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -30,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(GeoIp::class);
         $this->app->bind(FamilyBillingGateway::class,
             CashierFamilyBillingGateway::class);
         $this->app->bind(VerificationEmailInterface::class,

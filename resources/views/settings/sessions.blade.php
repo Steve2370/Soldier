@@ -21,12 +21,12 @@
         @if(count($sessions) > 0)
             <div class="card s-stagger" style="padding: 0;">
                 @foreach($sessions as $session)
-                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 18px 22px; border-top: {{ $loop->first ? '0' : '1px solid #12202e' }};">
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 18px 22px; border-top: {{ $loop->first ? '0' : '1px solid var(--ligne)' }};">
                         <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">
                             @if($session['is_current'])
                                 <span class="s-dot" aria-hidden="true"></span>
                             @else
-                                <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #6e8aa3; flex-shrink: 0;"></span>
+                                <span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); flex-shrink: 0;"></span>
                             @endif
                             <div style="min-width: 0;">
                                 <h2 style="font-size: 0.92rem; font-weight: 400;">{{ $session['device'] }} · {{ $session['browser'] }}</h2>

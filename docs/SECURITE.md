@@ -77,6 +77,7 @@ Le nombre de sessions n'est pas limité : une personne utilise plusieurs apparei
 | Options de connexion par passkey | 30/min |
 | Invitations Famille / recherche d'un destinataire | 10/min / 20/min |
 | Icônes de sites | 300/min |
+| Exports Excel, courriels de l'administration | 10/min chacun |
 
 - La limite par compte est dix fois celle d'une adresse IP : une seule machine ne peut pas bloquer la connexion de quelqu'un.
 - Opérations coûteuses : Argon2id est calculé par le navigateur. Le serveur ne fait que bcrypt, l'appel aux icônes (5 s au plus, résultat gardé 14 jours) et l'envoi des courriels.
@@ -110,6 +111,7 @@ La CSP est posée par `SecurityHeaders`. Conséquences pour le code :
 | Google, GitHub | connexion facultative | aucune, lecture de l'identifiant et de l'adresse |
 | Resend | courriels | adresse, nom, contenu du courriel |
 | Google Favicons | icônes, réglage désactivable | domaine du site, depuis notre serveur |
+| DB-IP | base de pays, téléchargée une fois par mois | aucune : la recherche du pays se fait sur notre serveur |
 
 Aucune adresse fournie par une personne n'est appelée par le serveur.
 
@@ -140,17 +142,26 @@ Aucune adresse fournie par une personne n'est appelée par le serveur.
 
 Les éléments d'avant décembre 2026 gardent leur nom et leur adresse web en clair jusqu'au premier déverrouillage de leur propriétaire, qui les convertit. Un élément supprimé reste 30 jours dans la corbeille.
 
+L'administration ne montre d'un coffre que des nombres, des types et des dates. Ni ses pages ni ses exports ne contiennent le nom d'un coffre, le nom ou l'adresse web d'un élément, ou une donnée chiffrée. `AdminInsightsTest` le vérifie sur chaque page et sur le fichier Excel.
+
+Une fiche de compte montre les IP et appareils du journal, et les autres comptes vus depuis la même IP. Chaque ouverture d'une fiche et chaque export sont journalisés.
+
 ## Journaux
 
 | Journal | Contenu | Accès | Durée |
 | --- | --- | --- | --- |
-| `activity_logs` | date UTC, compte, action, IP, navigateur | administration | 90 jours |
+| `activity_logs` | date UTC, compte, action, IP, pays, navigateur | administration | 90 jours |
+| `site_visits` | page (modèle de la route), provenance, pays, appareil, empreinte du jour ; ni IP, ni cookie, ni compte | administration | 25 mois |
+| `user_presence` | dernier passage de chaque compte | administration | vie du compte |
+| `stripe_payments` | référence, montant, état, date ; ni carte, ni adresse | administration | conservé, détaché du compte à sa suppression |
 | `storage/logs/laravel.log` | erreurs techniques, type d'exception | accès au serveur | à régler avec `LOG_STACK=daily` et `LOG_DAILY_DAYS` |
 | nginx | requêtes | accès au serveur | réglage du serveur |
 
 Sont journalisés : connexions réussies et échouées, MFA, passkeys, changements de mot de passe, partages, administration, refus 403 et limites 429 (10/min par IP au plus). Une description ne contient ni adresse courriel, ni secret, ni adresse web complète. L'effacement exige la tâche planifiée `php artisan schedule:run` chaque minute.
 
-Signes à surveiller : beaucoup de `connexion_echec` ou `limite_atteinte` depuis une même IP, ou une action d'administration que personne n'a faite.
+L'empreinte de `site_visits` est un hachage de l'IP, du navigateur et d'un sel remplacé chaque jour au même endroit du cache : une fois le sel remplacé, on ne peut ni revenir à l'IP, ni relier deux jours.
+
+Signes à surveiller (page Connexions de l'administration) : beaucoup de `connexion_echec` ou `limite_atteinte` depuis une même IP, ou une action d'administration que personne n'a faite.
 
 ## Dépendances
 

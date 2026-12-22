@@ -21,7 +21,7 @@
             </button>
         </div>
 
-        <div class="card s-hud" aria-label="Fonctionnement du partage" style="padding: 24px 28px; margin-bottom: 22px; background: rgba(7,18,28,0.92);">
+        <div class="card s-hud" aria-label="Fonctionnement du partage" style="padding: 24px 28px; margin-bottom: 22px; background: rgb(var(--c-relief) / 0.92);">
             <div class="s-pipeline">
                 <div class="s-pipe-node"><span class="s-node s-node-1"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l2 2M15 8l2 2"/></svg></span><span class="s-mono">clé de l’élément</span></div>
                 <span class="s-pipe" aria-hidden="true"><span class="s-packet"></span></span>
@@ -45,7 +45,7 @@
                             </template>
                         </select>
 
-                        <div class="flex" x-show="coffreId" style="margin-top:10px; background:var(--bg-elevated); border:1px solid rgba(79,195,247,0.2); border-radius:10px; padding:10px; flex-direction:column; gap:6px;">
+                        <div class="flex" x-show="coffreId" style="margin-top:10px; background:var(--bg-elevated); border:1px solid rgb(var(--c-bleu) / 0.2); border-radius:10px; padding:10px; flex-direction:column; gap:6px;">
                             <div style="font-size:0.72rem; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:2px;">Éléments à partager</div>
                             <p x-show="chargement" class="s-mono" style="font-size:0.75rem; color:var(--neon-soft);">Déchiffrement…</p>
                             <template x-for="el in elementsDu(coffreId)" :key="el.id">
@@ -143,7 +143,7 @@
                 <h2 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 12px;">Invitations en attente ({{ $invitationsEnAttente->count() }})</h2>
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                     @foreach($invitationsEnAttente as $invitation)
-                        <div class="card" style="border-color: rgba(245,158,11,0.2); padding: 14px 16px;">
+                        <div class="card" style="border-color: rgb(var(--c-jaune) / 0.2); padding: 14px 16px;">
                             <div style="display: flex; align-items: center; gap: 12px;">
                                 <div style="flex: 1; min-width: 0;">
                                     <div style="font-size: 0.875rem; color: var(--text-primary);">{{ count($invitation->element_ids ?? []) }} élément(s) · {{ $invitation->coffre?->nom }}</div>
@@ -213,17 +213,17 @@
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .s-pipeline { display: flex; align-items: center; gap: 14px; }
         .s-pipe-node { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 0.68rem; color: var(--text-muted); text-align: center; flex-shrink: 0; }
-        .s-node { width: 70px; height: 70px; border-radius: 18px; display: grid; place-items: center; background: #06101a; border: 1px solid #23415a; color: var(--accent-ultra); }
+        .s-node { width: 70px; height: 70px; border-radius: 18px; display: grid; place-items: center; background: var(--bg-surface); border: 1px solid var(--trait); color: var(--accent-ultra); }
         .s-node-1 { animation: s-lit 3.6s infinite; } .s-node-2 { animation: s-lit 3.6s 1.2s infinite; } .s-node-3 { animation: s-lit 3.6s 2.4s infinite; }
-        @keyframes s-lit { 0%, 100% { box-shadow: none; border-color: #23415a; } 10%, 30% { box-shadow: 0 0 34px rgba(61,245,192,.5); border-color: var(--neon); color: var(--neon); } }
-        .s-pipe { position: relative; flex: 1; min-width: 30px; height: 2px; background: linear-gradient(90deg, rgba(79,195,247,.15), rgba(79,195,247,.5), rgba(79,195,247,.15)); }
+        @keyframes s-lit { 0%, 100% { box-shadow: none; border-color: var(--trait); } 10%, 30% { box-shadow: 0 0 34px rgb(var(--c-vert) / .5); border-color: var(--neon); color: var(--neon); } }
+        .s-pipe { position: relative; flex: 1; min-width: 30px; height: 2px; background: linear-gradient(90deg, rgb(var(--c-bleu) / .15), rgb(var(--c-bleu) / .5), rgb(var(--c-bleu) / .15)); }
         .s-packet { position: absolute; top: -5px; width: 44px; height: 12px; border-radius: 6px; background: radial-gradient(closest-side, #fff, var(--neon) 40%, transparent); animation: s-packet 1.8s cubic-bezier(.6,0,.4,1) infinite; }
         @media (max-width: 560px) { .s-node { width: 52px; height: 52px; } .s-pipe-node .s-mono { display: none; } }
-        .input-error { border-color: #ff5a64 !important; }
+        .input-error { border-color: var(--danger) !important; }
         select.input option { background: var(--bg-elevated); color: var(--text-primary); }
         .share-element-choice { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 12px; background:var(--bg-card); border-radius:10px; border:1px solid var(--border); cursor:pointer; transition: box-shadow .2s, background .2s; }
         .share-element-choice:hover { border-color: var(--accent); }
-        .share-element-choice:has(input:checked) { border-color:var(--accent); background: rgba(45,159,212,.08); box-shadow: 0 0 16px rgba(79,195,247,.18); }
+        .share-element-choice:has(input:checked) { border-color:var(--accent); background: rgb(var(--c-accent) / .08); box-shadow: 0 0 16px rgb(var(--c-bleu) / .18); }
         .share-element-choice:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
     </style>
 

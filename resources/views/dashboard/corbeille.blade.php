@@ -16,7 +16,7 @@
             </div>
 
             <div x-show="!chargement && elements.length > 0" x-cloak class="card" style="padding: 0;">
-                <div class="s-mono" style="display: flex; justify-content: space-between; padding: 14px 22px; font-size: 11px; letter-spacing: .14em; color: #6e8aa3;">
+                <div class="s-mono" style="display: flex; justify-content: space-between; padding: 14px 22px; font-size: 11px; letter-spacing: .14em; color: var(--text-faint);">
                     <span>ÉLÉMENT</span><span>PURGE DANS</span>
                 </div>
                 <div class="s-stagger">
@@ -51,14 +51,14 @@
     </div>
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .s-trash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px 22px; border-top: 1px solid #12202e; transition: background .2s; }
-        .s-trash-row:hover { background: linear-gradient(90deg, rgba(255,90,100,.06), transparent 70%); }
-        .s-trash-tile { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; flex-shrink: 0; background: #0e1a27; color: #8fa2b8; border: 1px solid #22364a; }
-        .s-purge-bar { display: block; width: 160px; max-width: 100%; height: 4px; border-radius: 2px; background: #12202e; overflow: hidden; }
+        .s-trash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px 22px; border-top: 1px solid var(--ligne); transition: background .2s; }
+        .s-trash-row:hover { background: linear-gradient(90deg, rgb(var(--c-rouge) / .06), transparent 70%); }
+        .s-trash-tile { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; flex-shrink: 0; background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--trait); }
+        .s-purge-bar { display: block; width: 160px; max-width: 100%; height: 4px; border-radius: 2px; background: var(--ligne); overflow: hidden; }
         .s-purge-bar > span { display: block; height: 100%; border-radius: 2px; transform-origin: left; animation: s-growx 1s cubic-bezier(.2,.8,.2,1) backwards; }
         @keyframes s-growx { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-        .s-restore-btn:hover { border-color: var(--neon) !important; box-shadow: 0 0 20px rgba(61,245,192,.3) !important; color: var(--neon-soft) !important; }
-        .s-trash-radar { position: relative; width: 110px; height: 110px; border-radius: 50%; border: 1px solid rgba(61,245,192,.35); display: grid; place-items: center; overflow: hidden; }
-        .s-trash-radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(61,245,192,.4), transparent 80deg); animation: s-spin 3s linear infinite; }
+        .s-restore-btn:hover { border-color: var(--neon) !important; box-shadow: 0 0 20px rgb(var(--c-vert) / .3) !important; color: var(--neon-soft) !important; }
+        .s-trash-radar { position: relative; width: 110px; height: 110px; border-radius: 50%; border: 1px solid rgb(var(--c-vert) / .35); display: grid; place-items: center; overflow: hidden; }
+        .s-trash-radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgb(var(--c-vert) / .4), transparent 80deg); animation: s-spin 3s linear infinite; }
     </style>
 @endsection

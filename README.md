@@ -107,6 +107,17 @@ bash /var/www/deploy.sh
 
 >  Les fichiers vidéo (démonstrations, assets marketing) sont stockés hors du dépôt Git dans `/var/www/videos/`, avec un lien symbolique vers `public/videos/`, afin d'éviter les problèmes de Git LFS.
 
+### Tableau de bord d'administration
+
+`/admin` demande un compte administrateur, un courriel vérifié, un second facteur et le master password. Deux commandes facultatives le complètent :
+
+```bash
+php artisan soldier:mettre-a-jour-pays    # pays des visiteurs (refait seul chaque mois)
+php artisan soldier:importer-paiements    # paiements Stripe déjà reçus, lecture seule chez Stripe
+```
+
+Le webhook Stripe doit envoyer `invoice.payment_succeeded`, `invoice.payment_failed` et `charge.refunded` à `/stripe/webhook`.
+
 ### Sessions et connexion Google/GitHub
 
 En production HTTPS, vérifier ces valeurs dans le `.env` du serveur :

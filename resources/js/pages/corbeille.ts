@@ -35,7 +35,7 @@ export function corbeille() {
 
         couleur(item: VaultItem): string {
             const j = this.jours(item)
-            return j <= 3 ? '#ff5a64' : j <= 10 ? '#f2b544' : '#4fc3f7'
+            return j <= 3 ? 'var(--danger)' : j <= 10 ? 'var(--warning)' : 'var(--accent-bright)'
         },
 
         jauge(item: VaultItem): string {

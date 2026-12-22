@@ -25,8 +25,8 @@
         <div x-show="chargement" class="card s-hud" style="text-align: center; padding: 48px 20px;">
             <p class="s-mono" style="font-size: 0.8rem; color: var(--neon-soft);">Déchiffrement dans ce navigateur…</p>
         </div>
-        <div x-show="!chargement && !contenu" x-cloak class="card" style="border-color: rgba(255,90,100,0.4); padding: 24px;">
-            <p style="color: #ff9aa0; font-size: 0.9rem;">Cet élément n'a pas pu être déchiffré dans ce navigateur.</p>
+        <div x-show="!chargement && !contenu" x-cloak class="card" style="border-color: rgb(var(--c-rouge) / 0.4); padding: 24px;">
+            <p style="color: var(--teinte-rouge); font-size: 0.9rem;">Cet élément n'a pas pu être déchiffré dans ce navigateur.</p>
         </div>
 
         <div x-show="!chargement && contenu" x-cloak>
@@ -222,9 +222,9 @@
                 </div>
 
                 @if($peutSupprimer)
-                <div class="card" style="border-color: rgba(255,90,100,0.3); background: rgba(24,8,11,0.75); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+                <div class="card" style="border-color: rgb(var(--c-rouge) / 0.3); background: rgb(var(--c-rouge) / 0.08); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
                     <div style="flex: 1 1 280px;">
-                        <h3 style="font-size: 0.9rem; font-weight: 400; color: #ff9aa0; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
+                        <h3 style="font-size: 0.9rem; font-weight: 400; color: var(--teinte-rouge); margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                             Zone de danger
                         </h3>
@@ -241,7 +241,7 @@
             <aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 18px;">
                 <div class="card">
                     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 34px; height: 34px; fill: none; stroke: var(--neon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px rgba(61,245,192,.8));"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path class="s-check" d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 34px; height: 34px; fill: none; stroke: var(--neon); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px rgb(var(--c-vert) / .8));"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path class="s-check" d="m8.5 12 2.5 2.5 4.5-5"/></svg>
                         <div>
                             <p style="font-size: 0.85rem;">Intégrité vérifiée</p>
                             <p class="s-mono" style="font-size: 0.7rem; color: var(--neon-soft); margin-top: 4px;">déchiffré dans ce navigateur</p>
@@ -264,19 +264,19 @@
     {{-- The confirmation dialog is owned by the page component. --}}
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .s-big-tile { position: relative; width: 70px; height: 70px; border-radius: 18px; background: #0e1a27; border: 1px solid rgba(79,195,247,0.45); display: flex; align-items: center; justify-content: center; overflow: visible; flex-shrink: 0; color: var(--accent-ultra); box-shadow: 0 0 30px rgba(79,195,247,.35); }
-        .s-big-tile::after { content: ""; position: absolute; inset: -6px; border-radius: 22px; border: 1px solid rgba(79,195,247,.5); animation: s-tile-pulse 2.6s ease-out infinite; pointer-events: none; }
+        .s-big-tile { position: relative; width: 70px; height: 70px; border-radius: 18px; background: var(--bg-elevated); border: 1px solid rgb(var(--c-bleu) / 0.45); display: flex; align-items: center; justify-content: center; overflow: visible; flex-shrink: 0; color: var(--accent-ultra); box-shadow: 0 0 30px rgb(var(--c-bleu) / .35); }
+        .s-big-tile::after { content: ""; position: absolute; inset: -6px; border-radius: 22px; border: 1px solid rgb(var(--c-bleu) / .5); animation: s-tile-pulse 2.6s ease-out infinite; pointer-events: none; }
         @keyframes s-tile-pulse { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.25); opacity: 0; } }
-        .champ-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #12202e; }
+        .champ-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--ligne); }
         .champ-row:last-child { border-bottom: none; padding-bottom: 0; }
         .champ-row:first-of-type { padding-top: 0; }
-        .champ-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: .14em; text-transform: uppercase; color: #6e8aa3; width: 130px; flex-shrink: 0; }
-        .champ-value { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 9px; padding: 8px 8px 8px 14px; min-width: 0; font-size: 0.88rem; transition: border-color .2s, box-shadow .2s; }
-        .champ-value:hover { border-color: rgba(79,195,247,.45); box-shadow: 0 0 16px rgba(79,195,247,.12); }
-        .s-block { position: relative; z-index: 2; background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 9px; padding: 16px; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.7; white-space: pre-wrap; }
+        .champ-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--text-faint); width: 130px; flex-shrink: 0; }
+        .champ-value { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgb(var(--c-champ) / 0.9); border: 1px solid var(--border); border-radius: 9px; padding: 8px 8px 8px 14px; min-width: 0; font-size: 0.88rem; transition: border-color .2s, box-shadow .2s; }
+        .champ-value:hover { border-color: rgb(var(--c-bleu) / .45); box-shadow: 0 0 16px rgb(var(--c-bleu) / .12); }
+        .s-block { position: relative; z-index: 2; background: rgb(var(--c-champ) / 0.9); border: 1px solid var(--border); border-radius: 9px; padding: 16px; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.7; white-space: pre-wrap; }
         .copy-btn { width: 36px; height: 36px; background: none; border: 1px solid transparent; color: var(--text-muted); cursor: pointer; border-radius: 8px; display: grid; place-items: center; transition: all 0.2s; flex-shrink: 0; }
-        .copy-btn:hover { color: #fff; background: #0e1a27; border-color: var(--accent); box-shadow: 0 0 14px rgba(79,195,247,.35); }
-        .s-seal-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #12202e; }
+        .copy-btn:hover { color: var(--text-fort); background: var(--bg-elevated); border-color: var(--accent); box-shadow: 0 0 14px rgb(var(--c-bleu) / .35); }
+        .s-seal-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--ligne); }
         .s-check { stroke-dasharray: 24; stroke-dashoffset: 24; animation: s-draw .8s .4s ease-out forwards; }
         @keyframes s-draw { to { stroke-dashoffset: 0; } }
         @media (max-width: 640px) { .champ-row { flex-direction: column; align-items: stretch; gap: 8px; } .champ-label { width: auto; } }

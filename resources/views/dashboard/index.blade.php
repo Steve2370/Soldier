@@ -16,13 +16,13 @@
     <div x-data="dashboard()">
 
         <div x-show="alerte" x-cloak x-transition role="alert" class="flex"
-             style="margin-bottom: 20px; background: rgba(255,90,100,0.08); border: 1px solid rgba(255,90,100,0.4); border-radius: 12px; padding: 14px 18px; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgba(255,90,100,.12);">
-            <svg style="flex-shrink:0; margin-top:2px;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff5a64" stroke-width="2.5">
+             style="margin-bottom: 20px; background: rgb(var(--c-rouge) / 0.08); border: 1px solid rgb(var(--c-rouge) / 0.4); border-radius: 12px; padding: 14px 18px; align-items: flex-start; gap: 12px; box-shadow: 0 0 24px rgb(var(--c-rouge) / .12);">
+            <svg style="flex-shrink:0; margin-top:2px;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.5">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
             <div style="flex:1;">
-                <div style="font-size:0.85rem; color:#ff9aa0; margin-bottom:4px;">Alerte de sécurité</div>
-                <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">Un ou plusieurs éléments de votre coffre n'ont pas pu être déchiffrés dans ce navigateur. Cela peut indiquer une tentative de manipulation de vos données. Contactez <a href="mailto:support@soldierkey.com" style="color:#ff9aa0;">support@soldierkey.com</a>.</div>
+                <div style="font-size:0.85rem; color:var(--teinte-rouge); margin-bottom:4px;">Alerte de sécurité</div>
+                <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.6;">Un ou plusieurs éléments de votre coffre n'ont pas pu être déchiffrés dans ce navigateur. Cela peut indiquer une tentative de manipulation de vos données. Contactez <a href="mailto:support@soldierkey.com" style="color:var(--teinte-rouge);">support@soldierkey.com</a>.</div>
             </div>
             <button @click="alerte = false" aria-label="Fermer l'alerte" style="background:none; border:none; cursor:pointer; color:var(--text-muted); flex-shrink:0;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -52,13 +52,13 @@
                 <div class="card s-hud s-scan s-glow" style="padding: 20px; display: flex; align-items: center; gap: 18px;">
                     <span class="s-scan-line"></span>
                     <svg viewBox="0 0 84 84" role="img" :aria-label="'Score de sécurité ' + stats.score + ' sur 100'" style="width: 78px; height: 78px; flex-shrink: 0; transform: rotate(-90deg);">
-                        <circle cx="42" cy="42" r="36" fill="none" stroke="#12202e" stroke-width="6"/>
-                        <circle cx="42" cy="42" r="36" fill="none" :stroke="stats.score >= 80 ? '#3df5c0' : (stats.score >= 50 ? '#f2b544' : '#ff5a64')" stroke-width="6" stroke-linecap="round"
+                        <circle cx="42" cy="42" r="36" fill="none" stroke="var(--ligne)" stroke-width="6"/>
+                        <circle cx="42" cy="42" r="36" fill="none" :stroke="stats.score >= 80 ? 'var(--neon)' : (stats.score >= 50 ? 'var(--warning)' : 'var(--danger)')" stroke-width="6" stroke-linecap="round"
                                 stroke-dasharray="226.2" :stroke-dashoffset="(226.2 * (1 - stats.score / 100)).toFixed(1)"/>
                     </svg>
                     <div>
                         <p class="s-tag" style="color: var(--text-muted);">Score de sécurité</p>
-                        <p style="font-size: 1.9rem; margin-top: 6px;"><span :class="stats.score >= 80 ? 's-neon' : ''" :style="{ color: stats.score >= 80 ? '' : (stats.score >= 50 ? '#f5c870' : '#ff9aa0') }" x-text="stats.score"></span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
+                        <p style="font-size: 1.9rem; margin-top: 6px;"><span :class="stats.score >= 80 ? 's-neon' : ''" :style="{ color: stats.score >= 80 ? '' : (stats.score >= 50 ? 'var(--teinte-jaune)' : 'var(--teinte-rouge)') }" x-text="stats.score"></span><span style="font-size: 0.85rem; color: var(--text-muted);">/100</span></p>
                     </div>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
@@ -68,12 +68,12 @@
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Mots de passe faibles</p>
-                    <p style="font-size: 1.9rem;" :style="stats.faibles > 0 ? { color: '#f5c870', textShadow: '0 0 18px rgba(242,181,68,.5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.faibles"></p>
+                    <p style="font-size: 1.9rem;" :style="stats.faibles > 0 ? { color: 'var(--teinte-jaune)', textShadow: '0 0 18px rgb(var(--c-jaune) / .5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.faibles"></p>
                     <p style="font-size: 0.72rem; color: var(--text-muted);">Moins de 12 caractères ou peu variés</p>
                 </div>
                 <div class="card s-glow" style="padding: 20px; display: flex; flex-direction: column; gap: 8px;">
                     <p class="s-tag" style="color: var(--text-muted);">Réutilisés</p>
-                    <p style="font-size: 1.9rem;" :style="stats.reutilises > 0 ? { color: '#f5c870', textShadow: '0 0 18px rgba(242,181,68,.5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.reutilises"></p>
+                    <p style="font-size: 1.9rem;" :style="stats.reutilises > 0 ? { color: 'var(--teinte-jaune)', textShadow: '0 0 18px rgb(var(--c-jaune) / .5)' } : { color: 'var(--neon)', textShadow: 'none' }" x-text="stats.reutilises"></p>
                     <a href="{{ route('generateur') }}" style="font-size: 0.72rem; text-decoration: none;">Générer des remplaçants →</a>
                 </div>
             </div>
@@ -123,7 +123,7 @@
                     <div class="service-ident">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span class="s-mono" style="font-size: 0.78rem; color: var(--text-secondary); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" x-text="identifiant(item)"></span>
-                        <span class="s-mono" aria-hidden="true" style="font-size: 0.72rem; color: #4e6a82; letter-spacing: .18em;">••••••</span>
+                        <span class="s-mono" aria-hidden="true" style="font-size: 0.72rem; color: var(--text-faint); letter-spacing: .18em;">••••••</span>
                     </div>
 
                     <div style="display: flex; gap: 6px;">
@@ -164,7 +164,7 @@
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .service-card {
             position: relative;
-            background: rgba(8,15,23,0.86);
+            background: rgb(var(--c-carte) / 0.86);
             border: 1px solid var(--border);
             border-radius: 14px;
             padding: 16px;
@@ -174,37 +174,37 @@
         }
         .service-card::before {
             content: ""; position: absolute; left: 0; right: 0; height: 60px; top: -60px;
-            background: linear-gradient(to bottom, transparent, rgba(79,195,247,.08), rgba(79,195,247,.35) 98%, transparent);
+            background: linear-gradient(to bottom, transparent, rgb(var(--c-bleu) / .08), rgb(var(--c-bleu) / .35) 98%, transparent);
             pointer-events: none; opacity: 0;
         }
         .service-card:hover {
-            border-color: rgba(79,195,247,0.55);
+            border-color: rgb(var(--c-bleu) / 0.55);
             transform: translateY(-3px);
-            box-shadow: 0 0 0 1px rgba(79,195,247,.15), 0 16px 44px rgba(79,195,247,.14);
+            box-shadow: 0 0 0 1px rgb(var(--c-bleu) / .15), 0 16px 44px rgb(var(--c-bleu) / .14);
         }
         .service-card:hover::before { opacity: 1; animation: s-scan 1.6s linear infinite; }
 
         .service-ident {
-            background: rgba(4,10,16,0.9); border: 1px solid #1a2b3c; border-radius: 9px;
+            background: rgb(var(--c-champ) / 0.9); border: 1px solid var(--border); border-radius: 9px;
             padding: 9px 12px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
         }
 
         .favicon-wrapper {
             width: 44px; height: 44px;
             border-radius: 11px;
-            background: #0e1a27;
-            border: 1px solid rgba(79,195,247,0.3);
+            background: var(--bg-elevated);
+            border: 1px solid rgb(var(--c-bleu) / 0.3);
             display: flex; align-items: center; justify-content: center;
             overflow: hidden; flex-shrink: 0;
             transition: box-shadow .3s;
         }
-        .service-card:hover .favicon-wrapper { box-shadow: 0 0 18px rgba(79,195,247,.45); }
+        .service-card:hover .favicon-wrapper { box-shadow: 0 0 18px rgb(var(--c-bleu) / .45); }
         .favicon-fallback {
             width: 100%; height: 100%;
             display: flex; align-items: center; justify-content: center;
             font-size: 1.1rem;
             color: var(--accent-ultra);
-            background: rgba(79,195,247,0.12);
+            background: rgb(var(--c-bleu) / 0.12);
         }
 
         .favori-btn {
@@ -213,14 +213,14 @@
             color: var(--text-muted);
             border-radius: 8px; transition: all 0.2s; flex-shrink: 0;
         }
-        .favori-btn:hover { color: #f5c870; filter: drop-shadow(0 0 6px rgba(242,181,68,.8)); }
-        .favori-active { color: #f5c870 !important; filter: drop-shadow(0 0 6px rgba(242,181,68,.7)); }
+        .favori-btn:hover { color: var(--teinte-jaune); filter: drop-shadow(0 0 6px rgb(var(--c-jaune) / .8)); }
+        .favori-active { color: var(--teinte-jaune) !important; filter: drop-shadow(0 0 6px rgb(var(--c-jaune) / .7)); }
 
         .action-chip {
             display: inline-flex; align-items: center; justify-content: center; gap: 6px;
             min-height: 38px; min-width: 38px;
-            background: rgba(8,16,26,0.8);
-            border: 1px solid #22364a;
+            background: rgb(var(--c-carte) / 0.8);
+            border: 1px solid var(--trait);
             border-radius: 8px; padding: 0 12px;
             font-size: 0.75rem; color: var(--text-secondary);
             cursor: pointer; transition: all 0.2s;
@@ -228,16 +228,16 @@
             font-family: var(--font-display);
         }
         .action-chip:hover {
-            background: rgba(79,195,247,0.12);
+            background: rgb(var(--c-bleu) / 0.12);
             border-color: var(--accent-bright);
             color: var(--accent-ultra);
-            box-shadow: 0 0 14px rgba(79,195,247,.3);
+            box-shadow: 0 0 14px rgb(var(--c-bleu) / .3);
         }
         .action-chip-danger:hover {
-            background: rgba(255,90,100,0.1) !important;
-            border-color: rgba(255,90,100,0.5) !important;
-            color: #ff9aa0 !important;
-            box-shadow: 0 0 14px rgba(255,90,100,.25) !important;
+            background: rgb(var(--c-rouge) / 0.1) !important;
+            border-color: rgb(var(--c-rouge) / 0.5) !important;
+            color: var(--teinte-rouge) !important;
+            box-shadow: 0 0 14px rgb(var(--c-rouge) / .25) !important;
         }
 
         .filtre-btn, .filtre-btn-active {
@@ -248,15 +248,15 @@
         }
         .filtre-btn {
             background: transparent;
-            border: 1px solid #22364a;
+            border: 1px solid var(--trait);
             color: var(--text-secondary);
         }
-        .filtre-btn:hover { border-color: var(--accent-bright); color: #fff; box-shadow: 0 0 14px rgba(79,195,247,.25); }
+        .filtre-btn:hover { border-color: var(--accent-bright); color: var(--text-fort); box-shadow: 0 0 14px rgb(var(--c-bleu) / .25); }
         .filtre-btn-active {
             background: var(--accent-bright);
-            color: #02121b;
+            color: var(--sur-accent);
             border: 1px solid var(--accent-bright);
-            box-shadow: 0 0 18px rgba(79,195,247,.45);
+            box-shadow: 0 0 18px rgb(var(--c-bleu) / .45);
         }
     </style>
 
@@ -264,9 +264,9 @@
 
     <div class="s-stagger" style="margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
         @if(!auth()->user()->hasFamilyPlan())
-            <div class="card s-hud s-glow" style="padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: rgba(9,22,34,0.9); border-color: rgba(79,195,247,0.35);">
+            <div class="card s-hud s-glow" style="padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: rgb(var(--c-relief) / 0.9); border-color: rgb(var(--c-bleu) / 0.35);">
                 <div style="display: flex; align-items: center; gap: 14px;">
-                    <div style="width: 46px; height: 46px; background: rgba(79,195,247,0.12); border: 1px solid rgba(79,195,247,0.4); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 20px rgba(79,195,247,.3);">
+                    <div style="width: 46px; height: 46px; background: rgb(var(--c-bleu) / 0.12); border: 1px solid rgb(var(--c-bleu) / 0.4); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 20px rgb(var(--c-bleu) / .3);">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ultra)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </div>
                     <div>
@@ -279,9 +279,9 @@
                 </a>
             </div>
         @else
-            <div class="card s-glow" style="padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-color: rgba(61,245,192,0.35); background: rgba(6,20,15,0.85);">
+            <div class="card s-glow" style="padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-color: rgb(var(--c-vert) / 0.35); background: rgb(var(--c-vert) / 0.08);">
                 <div style="display: flex; align-items: center; gap: 14px;">
-                    <div style="width: 46px; height: 46px; background: rgba(61,245,192,0.1); border: 1px solid rgba(61,245,192,0.4); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 20px rgba(61,245,192,.25);">
+                    <div style="width: 46px; height: 46px; background: rgb(var(--c-vert) / 0.1); border: 1px solid rgb(var(--c-vert) / 0.4); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 20px rgb(var(--c-vert) / .25);">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--neon)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </div>
                     <div>
@@ -289,15 +289,15 @@
                         <div style="font-size: 0.75rem; color: var(--text-muted);">Gérez votre groupe famille et invitez vos membres</div>
                     </div>
                 </div>
-                <a href="{{ route('famille.index') }}" class="btn-secondary" style="min-height: 40px; font-size: 0.75rem; border-color: rgba(61,245,192,0.4); color: var(--neon-soft);">
+                <a href="{{ route('famille.index') }}" class="btn-secondary" style="min-height: 40px; font-size: 0.75rem; border-color: rgb(var(--c-vert) / 0.4); color: var(--neon-soft);">
                     Gérer le groupe →
                 </a>
             </div>
         @endif
 
         <div class="card s-glow" style="padding: 22px 24px; display: flex; align-items: center; gap: 14px;">
-            <div style="width: 46px; height: 46px; background: rgba(242,181,68,0.1); border: 1px solid rgba(242,181,68,0.35); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f5c870" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <div style="width: 46px; height: 46px; background: rgb(var(--c-jaune) / 0.1); border: 1px solid rgb(var(--c-jaune) / 0.35); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--teinte-jaune)" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             </div>
             <div>
                 <div style="font-size: 0.88rem; color: var(--text-primary); margin-bottom: 4px;">Soldier est gratuit</div>

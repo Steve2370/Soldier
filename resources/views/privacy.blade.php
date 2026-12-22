@@ -10,22 +10,22 @@
         --gold: var(--warning);
         --white: var(--text-primary);
         --dim: var(--text-secondary);
-        --p-card: rgba(4, 10, 16, 0.88);
-        --p-border: rgba(79, 195, 247, 0.16);
+        --p-card: rgb(var(--c-champ) / 0.88);
+        --p-border: rgb(var(--c-bleu) / 0.16);
         position: relative;
         padding: 0 16px;
         color: var(--dim);
         line-height: 1.8;
     }
-    .privacy-guest-nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--p-border); background: rgba(2,5,10,.85); backdrop-filter: blur(12px); }
-    .privacy-guest-nav nav { display: flex; flex-wrap: wrap; gap: 18px; }
+    .privacy-guest-nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--p-border); background: rgb(var(--c-base) / .85); backdrop-filter: blur(12px); }
+    .privacy-guest-nav nav { display: flex; align-items: center; gap: 18px; }
     .privacy-guest-nav nav a { color: var(--dim); text-decoration: none; font-size: 13px; transition: color .2s; }
     .privacy-guest-nav nav a:hover { color: var(--cyan); }
 
     .privacy-doc .hero { position: relative; z-index: 1; text-align: center; padding: 3rem 1rem 2.5rem; }
-    .privacy-doc .hero-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); border: 1px solid rgba(79,195,247,.35); padding: 4px 14px; border-radius: 999px; margin-bottom: 1.4rem; box-shadow: 0 0 16px rgba(79,195,247,.15); }
+    .privacy-doc .hero-tag { display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--cyan); border: 1px solid rgb(var(--c-bleu) / .35); padding: 4px 14px; border-radius: 999px; margin-bottom: 1.4rem; box-shadow: 0 0 16px rgb(var(--c-bleu) / .15); }
     .privacy-doc .hero h1 { font-size: clamp(1.8rem, 5vw, 3.1rem); font-weight: 400; color: var(--white); letter-spacing: .03em; line-height: 1.15; margin-bottom: 1rem; }
-    .privacy-doc .hero h1 span { color: var(--accent-ultra); text-shadow: 0 0 10px rgba(79,195,247,.75), 0 0 32px rgba(79,195,247,.3); }
+    .privacy-doc .hero h1 span { color: var(--accent-ultra); text-shadow: 0 0 10px rgb(var(--c-bleu) / .75), 0 0 32px rgb(var(--c-bleu) / .3); }
     .privacy-doc .hero-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); letter-spacing: .05em; }
 
     .privacy-doc .privacy-container { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 0 0 5rem; }
@@ -35,13 +35,13 @@
     .privacy-doc .toc ol { list-style: decimal; padding-left: 1.2rem; display: grid; grid-template-columns: 1fr 1fr; gap: .3rem 2rem; }
     .privacy-doc .toc li::marker { color: var(--cyan); font-family: var(--font-mono); }
     .privacy-doc .toc li a { color: var(--dim); text-decoration: none; font-size: 14px; transition: color .2s, text-shadow .2s; }
-    .privacy-doc .toc li a:hover { color: var(--accent-ultra); text-shadow: 0 0 10px rgba(79,195,247,.6); }
+    .privacy-doc .toc li a:hover { color: var(--accent-ultra); text-shadow: 0 0 10px rgb(var(--c-bleu) / .6); }
 
     .privacy-doc .section { margin-bottom: 3rem; scroll-margin-top: 90px; animation: s-boot .5s backwards; }
     .privacy-doc .section-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.2rem; padding-bottom: .8rem; border-bottom: 1px solid var(--p-border); }
-    .privacy-doc .section-num { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 10px; background: rgba(79,195,247,.1); border: 1px solid rgba(79,195,247,.35); box-shadow: 0 0 14px rgba(79,195,247,.18); }
+    .privacy-doc .section-num { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 10px; background: rgb(var(--c-bleu) / .1); border: 1px solid rgb(var(--c-bleu) / .35); box-shadow: 0 0 14px rgb(var(--c-bleu) / .18); }
     .privacy-doc .section-num svg { width: 18px; height: 18px; stroke: var(--cyan); stroke-width: 1.5px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-    .privacy-doc .section:target .section-num { border-color: var(--neon); box-shadow: 0 0 22px rgba(61,245,192,.45); }
+    .privacy-doc .section:target .section-num { border-color: var(--neon); box-shadow: 0 0 22px rgb(var(--c-vert) / .45); }
     .privacy-doc .section h2 { font-size: 1.12rem; font-weight: 400; color: var(--white); letter-spacing: .04em; }
     .privacy-doc .section p { margin-bottom: 1rem; color: var(--dim); }
     .privacy-doc .section ul, .privacy-doc .section ol { padding-left: 1.5rem; margin-bottom: 1rem; }
@@ -51,23 +51,23 @@
     .privacy-doc .highlight-icon svg { width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke: var(--cyan); }
     .privacy-doc .highlight.green .highlight-icon svg { stroke: var(--teal); }
     .privacy-doc .highlight.gold .highlight-icon svg { stroke: var(--gold); }
-    .privacy-doc .highlight { background: rgba(79,195,247,.05); border: 1px solid rgba(79,195,247,.2); border-left: 3px solid var(--cyan); padding: 1rem 1.4rem; border-radius: 12px; margin: 1.2rem 0; }
-    .privacy-doc .highlight.green { background: rgba(61,245,192,.05); border-color: rgba(61,245,192,.22); border-left-color: var(--teal); }
-    .privacy-doc .highlight.gold { background: rgba(242,181,68,.05); border-color: rgba(242,181,68,.22); border-left-color: var(--gold); }
+    .privacy-doc .highlight { background: rgb(var(--c-bleu) / .05); border: 1px solid rgb(var(--c-bleu) / .2); border-left: 3px solid var(--cyan); padding: 1rem 1.4rem; border-radius: 12px; margin: 1.2rem 0; }
+    .privacy-doc .highlight.green { background: rgb(var(--c-vert) / .05); border-color: rgb(var(--c-vert) / .22); border-left-color: var(--teal); }
+    .privacy-doc .highlight.gold { background: rgb(var(--c-jaune) / .05); border-color: rgb(var(--c-jaune) / .22); border-left-color: var(--gold); }
     .privacy-doc .highlight p { margin: 0; }
 
     .privacy-doc .data-table { width: 100%; border-collapse: collapse; margin: 1.2rem 0; font-size: 14px; display: block; overflow-x: auto; }
-    .privacy-doc .data-table th { font-family: var(--font-mono); font-weight: 400; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); background: rgba(79,195,247,.07); padding: .6rem 1rem; text-align: left; border-bottom: 1px solid var(--p-border); }
-    .privacy-doc .data-table td { padding: .7rem 1rem; border-bottom: 1px solid rgba(79,195,247,.07); color: var(--dim); vertical-align: top; }
+    .privacy-doc .data-table th { font-family: var(--font-mono); font-weight: 400; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); background: rgb(var(--c-bleu) / .07); padding: .6rem 1rem; text-align: left; border-bottom: 1px solid var(--p-border); }
+    .privacy-doc .data-table td { padding: .7rem 1rem; border-bottom: 1px solid rgb(var(--c-bleu) / .07); color: var(--dim); vertical-align: top; }
     .privacy-doc .data-table tr:last-child td { border-bottom: none; }
 
     .privacy-doc .badge { display: inline-block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; border: 1px solid; text-transform: none; }
-    .privacy-doc .badge.never { color: var(--teal); border-color: rgba(61,245,192,.4); background: rgba(61,245,192,.08); }
-    .privacy-doc .badge.local { color: var(--cyan); border-color: rgba(79,195,247,.4); background: rgba(79,195,247,.08); }
-    .privacy-doc .badge.server { color: var(--gold); border-color: rgba(242,181,68,.4); background: rgba(242,181,68,.08); }
+    .privacy-doc .badge.never { color: var(--teal); border-color: rgb(var(--c-vert) / .4); background: rgb(var(--c-vert) / .08); }
+    .privacy-doc .badge.local { color: var(--cyan); border-color: rgb(var(--c-bleu) / .4); background: rgb(var(--c-bleu) / .08); }
+    .privacy-doc .badge.server { color: var(--gold); border-color: rgb(var(--c-jaune) / .4); background: rgb(var(--c-jaune) / .08); }
 
     .privacy-doc .contact-card { background: var(--p-card); border: 1px solid var(--p-border); padding: 1.5rem 2rem; border-radius: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-    .privacy-doc .contact-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: rgba(79,195,247,.1); border: 1px solid rgba(79,195,247,.35); border-radius: 12px; }
+    .privacy-doc .contact-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background: rgb(var(--c-bleu) / .1); border: 1px solid rgb(var(--c-bleu) / .35); border-radius: 12px; }
     .privacy-doc .contact-icon svg { width: 24px; height: 24px; stroke: var(--cyan); }
     .privacy-doc .contact-card a { color: var(--cyan); text-decoration: none; }
     .privacy-doc .contact-card a:hover { text-decoration: underline; }
@@ -85,10 +85,11 @@
     <div class="privacy-guest-nav">
         <a href="{{ route('welcome') }}" style="display: flex; align-items: center; gap: 10px; text-decoration: none;">
             <img src="{{ asset('assets/Soldier-Logo.png') }}" alt="Logo" style="width: 36px; height: 36px; object-fit: contain;">
-            <span style="color: var(--text-primary); letter-spacing: .16em;">SOLDIER</span>
+            <span class="s-long" style="color: var(--text-primary); letter-spacing: .16em;">SOLDIER</span>
         </a>
         <nav>
-            <a href="{{ route('welcome') }}">Accueil</a>
+            <x-soldier.theme-toggle />
+        <a class="s-long" href="{{ route('welcome') }}">Accueil</a>
             <a href="{{ route('connexion') }}">Connexion</a>
             <a href="{{ route('inscription') }}">S'inscrire</a>
         </nav>
@@ -207,15 +208,25 @@
                 <td><span class="badge server">Serveur</span></td>
             </tr>
             <tr>
-                <td>Données de navigation</td>
-                <td><strong style="color:var(--teal)">Non collectées</strong></td>
-                <td><span class="badge never">Jamais</span></td>
+                <td>Dernier passage</td>
+                <td>Date et heure de votre dernière visite avec votre compte</td>
+                <td><span class="badge server">Serveur</span></td>
+            </tr>
+            <tr>
+                <td>Paiements du forfait Famille</td>
+                <td>Montant, date et état. Jamais votre carte, que seul Stripe reçoit</td>
+                <td><span class="badge server">Serveur</span></td>
+            </tr>
+            <tr>
+                <td>Statistiques de visite</td>
+                <td>Anonymes : page, site d'origine, pays, type d'appareil. Ni cookie, ni IP, ni compte</td>
+                <td><span class="badge server">Serveur</span></td>
             </tr>
             </tbody>
         </table>
 
         <div class="highlight gold">
-            <p><span class="highlight-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>Soldier ne collecte <strong>aucune donnée analytique</strong>, n'utilise <strong>aucun tracker</strong> (Google Analytics, Hotjar, etc.) et ne revend <strong>aucune donnée</strong> à des tiers.</p>
+            <p><span class="highlight-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>Soldier compte lui-même ses visites, <strong>de façon anonyme</strong> : l'identifiant d'un visiteur change chaque jour et ne permet pas de le retrouver. Si votre navigateur demande à ne pas être suivi (Do Not Track ou Global Privacy Control), votre visite n'est pas comptée. Soldier n'utilise <strong>aucun tracker</strong> (Google Analytics, Hotjar, etc.) et ne revend <strong>aucune donnée</strong> à des tiers.</p>
         </div>
     </div>
 
@@ -245,6 +256,7 @@
         <ul>
             <li><strong style="color:var(--white)">Cookie de session Laravel</strong> — nécessaire au fonctionnement de l'authentification. Expire à la fermeture de session.</li>
             <li><strong style="color:var(--white)">Cookie d'appareil connu</strong> — évite de vous alerter par courriel à chaque connexion depuis le même navigateur. Conservé 400 jours au maximum après votre dernière connexion.</li>
+            <li><strong style="color:var(--white)">Cookie de thème</strong> — retient votre choix clair ou sombre. Il ne contient aucun identifiant et n'est créé que si vous changez de thème. Conservé un an.</li>
             <li><strong style="color:var(--white)">Token CSRF</strong> — protection contre les attaques de type cross-site request forgery.</li>
         </ul>
         <p>Soldier n'utilise <strong>aucun cookie publicitaire</strong> ni <strong>aucun cookie tiers</strong>.</p>
@@ -307,6 +319,8 @@
             <li>Toutes les entrées du coffre sont supprimées immédiatement.</li>
             <li>Votre adresse e-mail est supprimée dans un délai de 30 jours.</li>
             <li>Les logs d'accès sont conservés 90 jours maximum puis supprimés automatiquement.</li>
+            <li>Les paiements sont détachés de votre compte : il ne reste que le montant, la date et une référence Stripe.</li>
+            <li>Les statistiques de visite anonymes sont conservées 25 mois.</li>
         </ul>
     </div>
 

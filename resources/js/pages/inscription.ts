@@ -21,7 +21,7 @@ export function inscriptionForm() {
         entropie: 0,
         forceSegments: 0,
         forceLabel: '',
-        forceColor: '#16283a',
+        forceColor: 'var(--ligne)',
         conseil: '',
 
         calculerEntropie(): void {

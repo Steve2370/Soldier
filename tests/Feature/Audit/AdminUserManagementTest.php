@@ -19,11 +19,16 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
     {
         $admin = $this->user(['is_admin' => true]);
         $target = $this->user(['name' => '<img src=x onerror=alert(1)>']);
-        $this->actingAsAdmin($admin)->get('/admin?tab=users')->assertOk()
+        $this->actingAsAdmin($admin)->get('/admin/utilisateurs')->assertOk()
+            ->assertSee(route('admin.users.show', $target), false)
+            ->assertDontSee($target->name, false)->assertSee(e($target->name), false);
+        $this->get('/admin/utilisateurs/'.$target->id)->assertOk()
             ->assertSee(route('admin.users.supprimer', $target), false)
             ->assertSee('confirmation_email')->assertSee('Offrir le forfait Famille')
-            ->assertDontSee('action="'.route('admin.users.supprimer', $admin).'"', false)
             ->assertDontSee($target->name, false)->assertSee(e($target->name), false);
+        $this->get('/admin/utilisateurs/'.$admin->id)->assertOk()
+            ->assertDontSee('action="'.route('admin.users.supprimer', $admin).'"', false)
+            ->assertSee('Votre propre compte ne peut pas être supprimé ici.');
     }
 
     public function test_guests_and_non_admins_cannot_mutate_accounts(): void

@@ -3,6 +3,7 @@
 namespace App\Services\Logs;
 
 use App\Models\ActivityLog;
+use App\Services\Insights\GeoIp;
 
 class ActivityLogService
 {
@@ -20,7 +21,7 @@ class ActivityLogService
                 'description' => $description,
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'metadata' => $metadata,
+                'metadata' => array_filter(['pays' => app(GeoIp::class)->country($request)]) + ($metadata ?? []) ?: null,
                 'created_at' => now(),
             ]);
         } catch (\Exception $e) {
