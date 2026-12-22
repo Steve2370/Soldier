@@ -11,6 +11,7 @@ use App\Services\Vault\LegacyVaultConfirmation;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 
 /**
@@ -71,7 +72,8 @@ final readonly class AccountPasswordReset
             if (! $this->broker()->tokenExists($user, $token) || ! $this->forgetLink($user)) {
                 return false;
             }
-            $user->update(['password' => $password]);
+            // Haché ici : le cast du modèle garderait tel quel un texte qui ressemble déjà à un hachage bcrypt.
+            $user->update(['password' => Hash::make($password)]);
             $this->access->revokeAll($user);
 
             return true;

@@ -5,6 +5,7 @@ namespace Tests\Feature\Attaques;
 use App\Mail\MotDePasseChangeMail;
 use App\Mail\MotDePasseOublieMail;
 use App\Models\User;
+use App\Services\Auth\AccountPasswordReset;
 use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\TotpSecretStore;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
@@ -14,6 +15,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use PHPUnit\Framework\Attributes\Group;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\LegacySchemaAuditTestCase;
@@ -55,13 +57,15 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
 
         $this->get($this->lien($user))->assertRedirect(route('mot-de-passe.nouveau'));
         $this->get('/mot-de-passe/nouveau')->assertOk()->assertSee($user->email);
-        $this->choisir()->assertRedirect(route('connexion.password'))->assertSessionHasNoErrors();
+        $this->withHeader('User-Agent', 'Navigateur audit')->withSession(['reste' => 'avant']);
+        $this->choisir()->assertRedirect(route('connexion.password'))->assertSessionHasNoErrors()->assertSessionMissing('reste');
         $this->assertGuest();
 
         self::assertTrue(Hash::check(self::NOUVEAU, $user->fresh()->password));
         self::assertSame($keys, $user->fresh()->clesUser->getAttributes());
         self::assertSame($vaults, $user->coffres()->get()->toArray());
-        Mail::assertSent(MotDePasseChangeMail::class, fn ($mail) => $mail->hasTo($user->email));
+        Mail::assertSent(MotDePasseChangeMail::class, fn ($mail) => $mail->hasTo($user->email) && $mail->appareil === 'Navigateur audit');
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'action' => 'mot_de_passe_oublie', 'description' => 'Lien de réinitialisation envoyé']);
         $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'action' => 'mot_de_passe_reinitialise']);
 
         // L'adresse est déjà remplie : il ne reste que le nouveau mot de passe.
@@ -149,6 +153,32 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'absent@example.test']);
     }
 
+    public function test_double_clic_ne_remplace_pas_le_lien_deja_envoye(): void
+    {
+        config(['app.url' => 'http://localhost/']);
+        $user = $this->user();
+        $this->demander($user->email);
+        $this->demander($user->email);
+        Mail::assertSent(MotDePasseOublieMail::class, 1);
+        self::assertStringStartsWith('http://localhost/mot-de-passe/lien/', $this->lien($user));
+        $this->get($this->lien($user))->assertRedirect(route('mot-de-passe.nouveau'));
+    }
+
+    public function test_deux_utilisations_simultanees_du_meme_lien(): void
+    {
+        $user = $this->user();
+        $token = Password::broker()->createToken($user);
+        // L'autre requête consomme le lien juste après la vérification de celle-ci.
+        DB::listen(function ($query) {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'password_reset_tokens')) {
+                DB::table('password_reset_tokens')->delete();
+            }
+        });
+        self::assertFalse(app(AccountPasswordReset::class)->reset($user, $token, self::NOUVEAU, null, null));
+        self::assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
+        Mail::assertNotSent(MotDePasseChangeMail::class);
+    }
+
     public function test_lien_empoisonne_par_l_en_tete_host(): void
     {
         $user = $this->user();
@@ -167,6 +197,10 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
         // Réponse inchangée quand le compte a atteint sa limite : elle ne révèle rien.
         self::assertSame([302], array_values(array_unique($statuses)));
         Mail::assertSent(MotDePasseOublieMail::class, 5);
+        // La limite vise ce compte seulement : les autres reçoivent toujours leur lien.
+        $other = $this->user();
+        $this->demander($other->email);
+        $this->lien($other);
 
         for ($i = 0; $i < 6; $i++) {
             $status = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->post('/mot-de-passe/oublie', ['email' => 'absent@example.test'])->status();
@@ -191,6 +225,26 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
         self::assertFalse(app(KnownDeviceService::class)->isKnown($device, $user->fresh()));
     }
 
+    public function test_ancien_mot_de_passe_ne_termine_pas_une_connexion_en_attente_de_code(): void
+    {
+        $user = $this->user();
+        $secret = app(Google2FA::class)->generateSecretKey(32);
+        $user->mfa()->create(['type' => 'totp', 'actif' => true, 'totp_secret_serveur' => app(TotpSecretStore::class)->seal($secret)]);
+        $this->withSession(['login_email' => $user->email])->post('/connexion/password', ['password' => self::PASSWORD])->assertRedirect(route('mfa.verify'));
+        // Pendant ce temps, le titulaire réinitialise son mot de passe depuis un autre appareil.
+        self::assertTrue(app(AccountPasswordReset::class)->reset($user->fresh(), Password::broker()->createToken($user), self::NOUVEAU, null, null));
+        $this->post('/verification-mfa', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertRedirect(route('connexion'));
+        $this->assertGuest();
+    }
+
+    public function test_mot_de_passe_qui_ressemble_a_un_hachage(): void
+    {
+        $user = $this->user();
+        $password = Hash::make('peu importe');
+        self::assertTrue(app(AccountPasswordReset::class)->reset($user, Password::broker()->createToken($user), $password, null, null));
+        self::assertTrue(Hash::check($password, $user->fresh()->password));
+    }
+
     public function test_lien_en_attente_annule_par_un_changement_de_mot_de_passe(): void
     {
         $user = $this->user();
@@ -209,6 +263,7 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
         Mail::assertSent(MotDePasseOublieMail::class, fn ($mail) => $mail->hasTo($user->email) && $mail->url === null
             && str_contains($mail->render(), 'ne peut pas être réinitialisé') && ! str_contains($mail->render(), '/lien/'));
         $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->assertDatabaseHas('activity_logs', ['user_id' => $user->id, 'description' => 'Réinitialisation refusée : coffre pas encore activé']);
     }
 
     public function test_mot_de_passe_faible_refuse_sans_user_le_lien(): void
@@ -219,6 +274,8 @@ class MotDePasseOublieTest extends LegacySchemaAuditTestCase
         $this->choisir('123456789012')->assertSessionHasErrors('nouveau_mot_de_passe');
         $this->choisir(self::NOUVEAU, 'autre-chose-du-tout')->assertSessionHasErrors('nouveau_mot_de_passe');
         $this->choisir($user->email)->assertSessionHasErrors('nouveau_mot_de_passe');
+        $this->post('/mot-de-passe/nouveau')->assertSessionHasErrors('nouveau_mot_de_passe');
+        $this->post('/mot-de-passe/oublie')->assertSessionHasErrors('email');
         self::assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
         $this->choisir()->assertRedirect(route('connexion.password'));
     }

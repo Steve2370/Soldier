@@ -5,6 +5,7 @@ namespace Tests\Feature\Audit;
 use App\Helpers\SessionHelper;
 use App\Mail\CodeMfaMail;
 use App\Models\User;
+use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\MfaService;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Socialite;
@@ -166,7 +167,7 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
         [$user] = $this->registeredUser();
         $user->mfa()->create(['type' => 'totp', 'actif' => true]);
         $codes = app(MfaService::class)->genererCodesRecuperation($user);
-        SessionHelper::stockerMfaPendante($user->id, 'totp');
+        app(MfaChallengeService::class)->begin($user);
         $this->post('/verification-mfa', ['code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect(route('coffre.deverrouiller'));
         $this->assertAuthenticatedAs($user);
     }
