@@ -39,7 +39,7 @@ exigence,niveau,avant,apres,preuve,attaques
 2.4.1,2,N,C,"Limites sur connexion, codes, envois de courriel, passkeys et icônes",abus_du_proxy_d_icones force_brute_du_mot_de_passe_actuel_dans_les_parametres
 3.2.1,1,C,C,"nosniff, type fixe, CSP sur les réponses",photo_de_profil_piegee
 3.2.2,1,C,C,textContent et x-text pour les données déchiffrées,
-3.3.1,1,N,N,"Secure actif, mais XSRF-TOKEN et « Se souvenir de moi » n'ont pas de préfixe __Host- ou __Secure-",
+3.3.1,1,N,N,"Secure actif, mais XSRF-TOKEN, « Se souvenir de moi » et « appareil connu » n’ont pas de préfixe __Host- ou __Secure-",
 3.3.2,2,C,C,SameSite=Lax,requete_forgee_depuis_un_autre_site
 3.3.3,2,N,N,Seul le cookie de session a le préfixe __Host-,
 3.3.4,2,C,C,Cookie de session HttpOnly et chiffré,requete_forgee_depuis_un_autre_site

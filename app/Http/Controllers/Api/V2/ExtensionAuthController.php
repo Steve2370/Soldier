@@ -10,7 +10,6 @@ use App\Services\Auth\MfaService;
 use App\Services\Auth\VaultAccessTokens;
 use App\Services\Crypto\MasterAuthToken;
 use App\Services\Logs\ActivityLogService;
-use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,7 +23,6 @@ final class ExtensionAuthController extends Controller
 {
     public function __construct(
         private readonly AccountEmailResolver $emails,
-        private readonly Hasher $hasher,
         private readonly MfaService $mfa,
         private readonly VaultAccessTokens $tokens,
         private readonly MasterAuthToken $authTokens,
@@ -39,8 +37,7 @@ final class ExtensionAuthController extends Controller
         ]);
 
         $user = $this->emails->find((string) $request->input('email'));
-        // Comparaison toujours effectuée : la durée ne révèle pas si le compte existe.
-        $passwordOk = $this->hasher->check((string) $request->input('password'), $user?->password ?? $this->hasher->make('soldier-absent'));
+        $passwordOk = $this->emails->passwordMatches($user, (string) $request->input('password'));
         // Les comptes Google ou GitHub ont un mot de passe aléatoire : ils passent par OAuth.
         if (! $user || ! $passwordOk || $user->oauth_provider) {
             ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé (extension)', $user?->id);

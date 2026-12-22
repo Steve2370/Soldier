@@ -44,6 +44,7 @@ php scripts/score-securite.php storage/logs/attaques.xml
 | Élément | Inactivité | Durée maximale |
 | --- | --- | --- |
 | Session web | 30 min | fermeture du navigateur, ou « Se souvenir de moi » 30 jours |
+| Cookie « appareil connu » (évite l’alerte, ne donne aucun droit) | aucune | 400 jours |
 | Clés dans le navigateur | 15 min | 12 h (preuve du coffre côté serveur) |
 | Jeton de l'extension | aucune | 30 jours |
 | Jetons d'étape de l'extension | aucune | 10 min |

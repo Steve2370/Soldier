@@ -113,7 +113,7 @@ class AdminController extends Controller
     private static function csvCell(?string $value): string
     {
         $value = (string) $value;
-        if (preg_match('/^\s*[=+\-@\t\r]/u', $value)) {
+        if (preg_match('/^\s*[=+\-@\t\r]/', $value)) {
             $value = "'".$value;
         }
 

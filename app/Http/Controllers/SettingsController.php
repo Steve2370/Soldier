@@ -11,6 +11,7 @@ use App\Mail\TotpDesactiveMail;
 use App\Rules\MotDePasseCompte;
 use App\Services\Account\DeleteOwnAccountService;
 use App\Services\Auth\AccessRevocation;
+use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\TotpSecretStore;
 use App\Services\Crypto\MasterAuthToken;
@@ -41,6 +42,7 @@ class SettingsController extends Controller
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly MasterPasswordProof $proof,
         private readonly AccessRevocation $access,
+        private readonly KnownDeviceService $devices,
     ) {}
 
     public function index(): View
@@ -188,7 +190,8 @@ class SettingsController extends Controller
         $this->accounts->replace($user, $request->validated('cles'), $request->validated('coffres'), (string) $request->validated('nouveau_auth_token'));
         // Les autres sessions et l'extension ont été ouvertes avec l'ancien master password : elles se referment.
         $this->access->revokeAll($user, $request->session()->getId());
-        $request->session()->regenerate();
+        // L'ancien identifiant est détruit : un cookie copié avant ce moment ne sert plus.
+        $request->session()->regenerate(true);
         $this->vault->grant($user);
         $this->mailDelivery->send($user->email, new AlerteSecuriteMail($user, 'Master password modifié',
             'Le master password de votre compte vient d’être changé. Vos autres appareils et l’extension ont été déconnectés.', $request->ip()));
@@ -216,10 +219,16 @@ class SettingsController extends Controller
                 ->with('tab', 'compte');
         }
 
+        $appareilConnu = $this->devices->isKnown($request, $user);
         $user->update(['password' => Hash::make($request->nouveau_mot_de_passe)]);
         $this->access->revokeAll($user, $request->session()->getId());
-        $request->session()->regenerate();
+        // L'ancien identifiant est détruit : un cookie copié avant ce moment ne sert plus.
+        $request->session()->regenerate(true);
         ActivityLogService::log('mot_de_passe_change', 'Mot de passe du compte changé, autres appareils déconnectés', $user->id);
+        // Les autres appareils sont oubliés ; celui-ci reste connu s'il l'était déjà.
+        if ($appareilConnu) {
+            $this->devices->remember($user);
+        }
         $this->mailDelivery->send($user->email, new MotDePasseChangeMail(
             $user,
             $request->ip(),

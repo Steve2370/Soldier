@@ -224,7 +224,7 @@ test('settings: TOTP QR is drawn locally without contacting an external service'
         const canvas = document.createElement('canvas'); document.body.appendChild(canvas);
         audit.$refs = { totpQrCanvas: canvas }; audit.$nextTick = async () => {};
         window.fetch = async url => new Response(JSON.stringify(url === '/coffre/kdf'
-            ? { kdf_salt: btoa('0123456789abcdef'), kdf_params: { algorithme: 'argon2id', version: '1.3', memoire: 67_108_864, iterations: 2, longueur: 32 } }
+            ? { kdf_salt: '00112233445566778899aabbccddeeff', kdf_params: { algorithme: 'argon2id', version: '1.3', memoire: 67_108_864, iterations: 2, longueur: 32 } }
             : { secret: 'TESTSECRET', otpauth_url: 'otpauth://totp/Audit?secret=JBSWY3DPEHPK3PXP' }));
         const done = audit.configurerTotp('/settings/totp/configurer');
         document.querySelector('#modal-master-champ').value = 'synthetic-master-only';

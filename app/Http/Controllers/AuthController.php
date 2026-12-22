@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Auth\AccountEmailResolver;
 use App\Services\Auth\Contracts\UserRegistrationNotificationInterface;
 use App\Services\Auth\ExtensionHandoffService;
+use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\UnverifiedAccountRelease;
@@ -22,7 +23,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -47,6 +47,7 @@ class AuthController extends Controller
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly VaultSession $vault,
         private readonly UnverifiedAccountRelease $squattedAccounts,
+        private readonly KnownDeviceService $devices,
     ) {}
 
     public function showInscription(): View|RedirectResponse
@@ -74,6 +75,7 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $this->vault->grant($user);
+        $this->devices->remember($user);
 
         $notificationEnvoyee = $this->registrationNotifications->envoyer($user);
         ActivityLogService::log('inscription', 'Nouveau compte créé', $user->id);
@@ -118,12 +120,6 @@ class AuthController extends Controller
         return view('auth.connexion-password');
     }
 
-    /** Hachage sans mot de passe correspondant, calculé une fois avec le coût configuré. */
-    private function dummyHash(): string
-    {
-        return Cache::rememberForever('connexion.hachage-absent', fn () => Hash::make(Str::random(40)));
-    }
-
     /** Mot de passe du compte uniquement ; le master password reste dans le navigateur. */
     public function connecter(ConnexionRequest $request): RedirectResponse
     {
@@ -133,9 +129,7 @@ class AuthController extends Controller
         }
 
         $candidate = $this->emails->find($email);
-        // Même calcul bcrypt si le compte n'existe pas : la durée ne révèle pas quelles adresses sont inscrites.
-        $valid = Hash::check((string) $request->password, $candidate?->password ?? $this->dummyHash()) && $candidate;
-        if (! $valid) {
+        if (! $this->emails->passwordMatches($candidate, (string) $request->password)) {
             ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé', $candidate?->id);
 
             return back()->withErrors(['password' => 'Mot de passe du compte incorrect.']);
@@ -355,11 +349,17 @@ class AuthController extends Controller
         ]);
     }
 
+    /** Alerte par courriel, uniquement si ce navigateur n'a encore jamais servi avec ce compte. */
     private function notifierConnexion(Request $request, User $user): void
     {
-        $this->mailDelivery->send($user->email, new NouvelleConnexionMail(
-            $user, $request->ip(), $request->userAgent(), now()->format('d/m/Y à H:i')
+        $connuOuAlerte = $this->devices->isKnown($request, $user) || $this->mailDelivery->send($user->email, new NouvelleConnexionMail(
+            $user, $request->ip(), $request->userAgent() ?? 'Appareil inconnu', now()->format('d/m/Y à H:i')
         ));
+
+        // Alerte non partie : l'appareil reste inconnu, la prochaine connexion réessaiera.
+        if ($connuOuAlerte) {
+            $this->devices->remember($user);
+        }
     }
 
     private function redirectionExtension(Request $request, User $user): RedirectResponse

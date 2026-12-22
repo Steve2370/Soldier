@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
 
@@ -95,7 +96,7 @@ class InjectionTest extends LegacySchemaAuditTestCase
         ActivityLog::create(['user_id' => $user->id, 'action' => 'test', 'description' => '@SUM(1+1)*cmd|calc', 'ip_address' => '1.1.1.1', 'user_agent' => "-2+3\"\nx", 'created_at' => now()]);
         $this->admin();
         $csv = $this->get('/admin/logs/export')->assertOk();
-        $body = $csv->baseResponse instanceof \Symfony\Component\HttpFoundation\StreamedResponse ? $csv->streamedContent() : $csv->getContent();
+        $body = $csv->baseResponse instanceof StreamedResponse ? $csv->streamedContent() : $csv->getContent();
         self::assertDoesNotMatchRegularExpression('/(^|[,;"\n])[=@](HYPERLINK|SUM)/', $body);
         self::assertStringNotContainsString('HYPERLINK("http', $body, 'Les guillemets doivent être doublés.');
     }
@@ -103,7 +104,7 @@ class InjectionTest extends LegacySchemaAuditTestCase
     /** @return array<string, array{string}> */
     public static function redirections(): array
     {
-        return [['https://pirate.example/'], ['//pirate.example'], ['/\\pirate.example'], ['javascript:alert(1)'], ["/%0d%0aSet-Cookie:x=1"]];
+        return [['https://pirate.example/'], ['//pirate.example'], ['/\\pirate.example'], ['javascript:alert(1)'], ['/%0d%0aSet-Cookie:x=1']];
     }
 
     #[DataProvider('redirections')]

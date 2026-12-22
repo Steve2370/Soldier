@@ -115,6 +115,8 @@ class ConnexionTest extends LegacySchemaAuditTestCase
         Hash::swap($hash);
         $this->withSession(['login_email' => 'absent@example.test'])->post('/connexion/password', ['password' => 'faux']);
         self::assertSame(1, $hash->checks);
+        $this->postJson('/api/v2/auth/login', ['email' => 'absent@example.test', 'password' => 'faux'])->assertUnauthorized();
+        self::assertSame(2, $hash->checks);
         $this->assertGuest();
     }
 
