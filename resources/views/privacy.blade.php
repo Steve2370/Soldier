@@ -244,6 +244,7 @@
         <p>Soldier utilise :</p>
         <ul>
             <li><strong style="color:var(--white)">Cookie de session Laravel</strong> — nécessaire au fonctionnement de l'authentification. Expire à la fermeture de session.</li>
+            <li><strong style="color:var(--white)">Cookie d'appareil connu</strong> — évite de vous alerter par courriel à chaque connexion depuis le même navigateur. Conservé 400 jours au maximum après votre dernière connexion.</li>
             <li><strong style="color:var(--white)">Token CSRF</strong> — protection contre les attaques de type cross-site request forgery.</li>
         </ul>
         <p>Soldier n'utilise <strong>aucun cookie publicitaire</strong> ni <strong>aucun cookie tiers</strong>.</p>

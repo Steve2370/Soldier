@@ -8,6 +8,7 @@ use App\Mail\MotDePasseChangeMail;
 use App\Mail\TotpActiveMail;
 use App\Mail\TotpDesactiveMail;
 use App\Services\Account\DeleteOwnAccountService;
+use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\TotpSecretStore;
 use App\Services\Crypto\MasterAuthToken;
@@ -35,6 +36,7 @@ class SettingsController extends Controller
         private readonly TotpSecretStore $totpSecrets,
         private readonly Google2FA $totp,
         private readonly MailDeliveryInterface $mailDelivery,
+        private readonly KnownDeviceService $devices,
     ) {}
 
     public function index(): View
@@ -196,7 +198,12 @@ class SettingsController extends Controller
                 ->with('tab', 'compte');
         }
 
+        $appareilConnu = $this->devices->isKnown($request, $user);
         $user->update(['password' => Hash::make($request->nouveau_mot_de_passe)]);
+        // Les autres appareils sont oubliés ; celui-ci reste connu s'il l'était déjà.
+        if ($appareilConnu) {
+            $this->devices->remember($user);
+        }
         $this->mailDelivery->send($user->email, new MotDePasseChangeMail(
             $user,
             $request->ip(),
