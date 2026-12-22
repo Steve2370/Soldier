@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\SessionHelper;
 use App\Mail\AlerteSecuriteMail;
 use App\Models\Passkey;
+use App\Services\Auth\LoginAlertService;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\PasskeyService;
 use App\Services\Logs\ActivityLogService;
@@ -30,6 +31,7 @@ class PasskeyController extends Controller
     public function __construct(
         private readonly PasskeyService $passkeyService,
         private readonly MfaChallengeService $mfaChallenge,
+        private readonly LoginAlertService $loginAlert,
         private readonly MasterPasswordProof $proof,
         private readonly MailDeliveryInterface $mail,
     ) {}
@@ -184,6 +186,7 @@ class PasskeyController extends Controller
             // Appareil + biométrie ou code (vérification exigée) : deux facteurs en un geste.
             SessionHelper::marquerMfaVerifie();
             ActivityLogService::log('connexion_passkey', 'Connexion par passkey', $user->id);
+            $this->loginAlert->connected($request, $user);
 
             return response()->json([
                 'success' => true,

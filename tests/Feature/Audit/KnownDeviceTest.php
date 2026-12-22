@@ -4,13 +4,23 @@ namespace Tests\Feature\Audit;
 
 use App\Mail\CodeMfaMail;
 use App\Mail\NouvelleConnexionMail;
+use App\Models\Passkey;
 use App\Models\User;
 use App\Services\Auth\KnownDeviceService;
+use App\Services\Auth\PasskeyService;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
+use Laravel\Socialite\Socialite;
+use Laravel\Socialite\Two\User as OAuthUser;
+use Mockery;
+use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Uid\Uuid;
 use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
+use Webauthn\CredentialRecord;
+use Webauthn\TrustPath\EmptyTrustPath;
 
 /** L'alerte « Nouvelle connexion » ne part que pour un appareil encore inconnu du compte. */
 class KnownDeviceTest extends LegacySchemaAuditTestCase
@@ -152,6 +162,70 @@ class KnownDeviceTest extends LegacySchemaAuditTestCase
         Mail::assertSent(NouvelleConnexionMail::class, fn ($mail) => $mail->appareil === 'Appareil inconnu');
     }
 
+    #[DataProvider('oauthProviders')]
+    public function test_oauth_login_alerts_only_for_a_new_device(string $provider): void
+    {
+        [$user] = $this->registeredUser(['oauth_provider' => $provider, 'oauth_id' => 'audit-oauth']);
+
+        $this->keepDeviceCookie($this->oauthLogin($provider, $user->email), $user);
+        Mail::assertSent(NouvelleConnexionMail::class, fn ($mail) => $mail->user->is($user));
+
+        $this->logout();
+        $this->oauthLogin($provider, $user->email);
+        Mail::assertSent(NouvelleConnexionMail::class, 1);
+
+        $this->logout();
+        $this->forgetCookies();
+        $this->oauthLogin($provider, $user->email);
+        Mail::assertSent(NouvelleConnexionMail::class, 2);
+    }
+
+    public static function oauthProviders(): array
+    {
+        return ['Google' => ['google'], 'GitHub' => ['github']];
+    }
+
+    public function test_oauth_login_with_mfa_alerts_after_the_code(): void
+    {
+        [$user] = $this->registeredUser(['oauth_provider' => 'google', 'oauth_id' => 'audit-oauth']);
+        $user->mfa()->create(['type' => 'email', 'actif' => true]);
+
+        $this->oauthLogin('google', $user->email, 'mfa.verify')->assertCookieMissing($this->cookie($user));
+        Mail::assertNotSent(NouvelleConnexionMail::class);
+
+        $this->submitMfaCode()->assertCookie($this->cookie($user));
+        Mail::assertSent(NouvelleConnexionMail::class, 1);
+    }
+
+    public function test_account_created_with_oauth_knows_its_device(): void
+    {
+        $response = $this->oauthLogin('google', 'nouveau@example.test');
+        $this->keepDeviceCookie($response, User::where('email', 'nouveau@example.test')->firstOrFail());
+
+        $this->logout();
+        $this->oauthLogin('google', 'nouveau@example.test');
+
+        Mail::assertNotSent(NouvelleConnexionMail::class);
+    }
+
+    public function test_passkey_login_alerts_only_for_a_new_device(): void
+    {
+        [$user] = $this->registeredUser();
+        $key = $this->passkey($user);
+
+        $this->keepDeviceCookie($this->passkeyLogin($key, $user), $user);
+        Mail::assertSent(NouvelleConnexionMail::class, 1);
+
+        $this->logout();
+        $this->passkeyLogin($key, $user);
+        Mail::assertSent(NouvelleConnexionMail::class, 1);
+
+        $this->logout();
+        $this->forgetCookies();
+        $this->passkeyLogin($key, $user);
+        Mail::assertSent(NouvelleConnexionMail::class, 2);
+    }
+
     /** Les tests partagent une seule application : sans cela, un cookie mis en file repartirait à chaque réponse. */
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
@@ -165,6 +239,53 @@ class KnownDeviceTest extends LegacySchemaAuditTestCase
         return $this->withSession(['login_email' => $user->email])
             ->post('/connexion/password', ['password' => $password])
             ->assertRedirect(route($destination));
+    }
+
+    private function oauthLogin(string $provider, string $email, string $destination = 'coffre.deverrouiller'): TestResponse
+    {
+        $profile = (new OAuthUser)->setRaw(['email_verified' => true])->map(['id' => 'audit-oauth', 'email' => $email, 'name' => 'Audit']);
+        Socialite::shouldReceive('driver')->with($provider)->andReturn(Mockery::mock(['user' => $profile]));
+
+        return $this->get("/auth/$provider/callback")->assertRedirect(route($destination));
+    }
+
+    /** Vraie clé P-256 : la signature est vérifiée par le serveur comme en production. */
+    private function passkey(User $user): \OpenSSLAsymmetricKey
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $point = openssl_pkey_get_details($key)['ec'];
+        $cose = hex2bin('a5010203262001215820').str_pad($point['x'], 32, "\0", STR_PAD_LEFT)
+            .hex2bin('225820').str_pad($point['y'], 32, "\0", STR_PAD_LEFT);
+        $record = CredentialRecord::create('audit-passkey', 'public-key', [], 'none', EmptyTrustPath::create(),
+            Uuid::fromString('00000000-0000-0000-0000-000000000000'), $cose, (string) $user->id, 0);
+        Passkey::create([
+            'user_id' => $user->id, 'nom' => 'Audit', 'credential_id' => Base64UrlSafe::encodeUnpadded('audit-passkey'),
+            'cle_publique' => app(PasskeyService::class)->serialiserSource($record),
+        ]);
+
+        return $key;
+    }
+
+    private function passkeyLogin(\OpenSSLAsymmetricKey $key, User $user): TestResponse
+    {
+        $options = $this->postJson('/passkeys/options-connexion')->assertOk();
+        $client = json_encode([
+            'type' => 'webauthn.get', 'challenge' => $options->json('challenge'), 'origin' => config('app.url'),
+        ], JSON_UNESCAPED_SLASHES);
+        // Présence et vérification de l'utilisateur (0x05), compteur à zéro.
+        $data = hash('sha256', $options->json('rpId'), true)."\x05".pack('N', 0);
+        openssl_sign($data.hash('sha256', $client, true), $signature, $key, OPENSSL_ALGO_SHA256);
+        $id = Base64UrlSafe::encodeUnpadded('audit-passkey');
+
+        return $this->withCredentials()->postJson('/passkeys/connecter', ['credential' => [
+            'id' => $id, 'rawId' => $id, 'type' => 'public-key',
+            'response' => [
+                'clientDataJSON' => Base64UrlSafe::encodeUnpadded($client),
+                'authenticatorData' => Base64UrlSafe::encodeUnpadded($data),
+                'signature' => Base64UrlSafe::encodeUnpadded($signature),
+                'userHandle' => Base64UrlSafe::encodeUnpadded((string) $user->id),
+            ],
+        ]])->assertOk()->assertJson(['redirect' => route('coffre.deverrouiller')]);
     }
 
     private function submitMfaCode(): TestResponse
