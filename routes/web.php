@@ -13,6 +13,7 @@ use App\Http\Controllers\FaviconController;
 use App\Http\Controllers\GenerateurController;
 use App\Http\Controllers\PartageController;
 use App\Http\Controllers\PasskeyController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TrashController;
@@ -37,6 +38,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/connexion/password', [AuthController::class, 'connecter'])->middleware('throttle:connexion')->name('connexion.password.post');
     Route::get('/inscription', [AuthController::class, 'showInscription'])->name('inscription');
     Route::post('/inscription', [AuthController::class, 'inscrire'])->middleware('throttle:inscription')->name('inscription.post');
+});
+
+// Mot de passe du compte oublié. Le lien porte l'identifiant du compte, jamais son adresse : nginx note les liens ouverts.
+Route::prefix('mot-de-passe')->name('mot-de-passe.')->group(function () {
+    Route::get('/oublie', [PasswordResetController::class, 'show'])->name('oublie');
+    Route::post('/oublie', [PasswordResetController::class, 'send'])->middleware('throttle:mot-de-passe-oublie')->name('oublie.post');
+    Route::get('/lien/{user}/{token}', [PasswordResetController::class, 'open'])->whereNumber('user')->middleware('throttle:20,1,mot-de-passe-lien')->name('lien');
+    Route::get('/nouveau', [PasswordResetController::class, 'edit'])->name('nouveau');
+    Route::post('/nouveau', [PasswordResetController::class, 'update'])->middleware('throttle:10,1,mot-de-passe-nouveau')->name('nouveau.post');
 });
 
 Route::get('/verification-mfa', [AuthController::class, 'showMfa'])->name('mfa.verify');

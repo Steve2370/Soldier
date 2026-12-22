@@ -37,7 +37,10 @@ php scripts/score-securite.php storage/logs/attaques.xml
 - **Compte** : 12 caractères au minimum, 72 octets au maximum (limite de bcrypt), aucune règle de composition, aucune expiration. Refusés : les 20 000 mots de passe de 12 caractères ou plus les plus fréquents dans des fuites connues (`resources/security`), moins de 5 caractères différents, et ceux formés surtout de « soldier », « soldierkey », du nom ou de l'adresse de la personne.
 - **Master password** : 12 caractères au minimum, vérifié dans le navigateur, seul endroit où il existe.
 - Les comptes existants gardent leur mot de passe ; la règle s'applique au prochain changement.
-- Il n'y a pas de procédure pour un mot de passe du compte oublié. Un master password oublié est irrécupérable, par conception.
+- **Mot de passe du compte oublié** (`/mot-de-passe/oublie`) : un lien à usage unique, valable 30 minutes, part à l'adresse du compte. Il ne connecte pas : il change le mot de passe, ferme toutes les sessions et l'extension, puis la connexion se refait avec le second facteur. La réponse est la même, dans le même délai, que l'adresse ait un compte ou non.
+- Avec le MFA par courriel, une boîte de courriel volée donne donc accès à la session, mais ni au coffre ni à l'administration, qui exigent le master password. Authenticator évite ce risque.
+- Un compte dont le coffre n'a pas été ouvert depuis la bascule zero-knowledge n'a pas droit à ce lien : sa boîte de courriel suffirait alors pour télécharger son coffre chiffré. Le courriel l'explique.
+- Un master password oublié est irrécupérable, par conception. Changer le mot de passe du compte ne touche pas au coffre.
 
 ## Sessions
 
@@ -47,6 +50,7 @@ php scripts/score-securite.php storage/logs/attaques.xml
 | Cookie « appareil connu » (évite l’alerte, ne donne aucun droit) | aucune | 400 jours |
 | Clés dans le navigateur | 15 min | 12 h (preuve du coffre côté serveur) |
 | Jeton de l'extension | aucune | 30 jours |
+| Lien « mot de passe oublié » | aucune | 30 min, une seule fois |
 | Jetons d'étape de l'extension | aucune | 10 min |
 
 Le nombre de sessions n'est pas limité : une personne utilise plusieurs appareils. Changer le mot de passe du compte ou le master password, ou choisir « Déconnecter tous les autres appareils », ferme toutes les autres sessions, les jetons de l'extension et les cookies « Se souvenir de moi ». Un administrateur peut faire de même pour un compte. L'écart avec NIST SP 800-63B (30 jours au lieu de 24 h) est accepté parce que le coffre exige toujours le master password.
@@ -72,6 +76,7 @@ Le nombre de sessions n'est pas limité : une personne utilise plusieurs apparei
 | Code MFA | 5/min, et 5 essais ratés bloquent 10 min |
 | Master password (déverrouiller, MFA, passkey, suppression) | 5/min et 30/h par compte |
 | Mot de passe actuel, pour le changer | 5/min et 20/h par compte |
+| Mot de passe oublié | 5/h par adresse et IP, 20/h par IP, 5 courriels/h par compte |
 | Inscription | 5/h par IP |
 | Code MFA par courriel (activation) | 3/min |
 | Options de connexion par passkey | 30/min |

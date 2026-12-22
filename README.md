@@ -147,7 +147,7 @@ Disponible sur le Chrome Web Store.
 ## -️ Roadmap
 
 - [ ] Sécurité côté serveur : liste à vérifier dans [docs/SECURITE.md](docs/SECURITE.md) ; le code est couvert par la grille OWASP ASVS (`php scripts/score-securite.php`)
-- [ ] Procédure de mot de passe du compte oublié, second facteur activé par défaut
+- [ ] Second facteur activé par défaut
 - [ ] Application mobile ou remplissage automatique au niveau OS
 - [ ] Validation finale de l'extension Chrome sur le Web Store
 
