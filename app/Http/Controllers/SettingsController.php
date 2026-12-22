@@ -11,6 +11,7 @@ use App\Mail\TotpDesactiveMail;
 use App\Rules\MotDePasseCompte;
 use App\Services\Account\DeleteOwnAccountService;
 use App\Services\Auth\AccessRevocation;
+use App\Services\Auth\AccountPasswordReset;
 use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\TotpSecretStore;
@@ -43,6 +44,7 @@ class SettingsController extends Controller
         private readonly MasterPasswordProof $proof,
         private readonly AccessRevocation $access,
         private readonly KnownDeviceService $devices,
+        private readonly AccountPasswordReset $resets,
     ) {}
 
     public function index(): View
@@ -221,6 +223,8 @@ class SettingsController extends Controller
 
         $appareilConnu = $this->devices->isKnown($request, $user);
         $user->update(['password' => Hash::make($request->nouveau_mot_de_passe)]);
+        // Un lien « mot de passe oublié » encore en attente ne doit pas défaire ce changement.
+        $this->resets->forgetLink($user);
         $this->access->revokeAll($user, $request->session()->getId());
         // L'ancien identifiant est détruit : un cookie copié avant ce moment ne sert plus.
         $request->session()->regenerate(true);

@@ -22,6 +22,9 @@ class SessionHelper
 
     private const string MFA_VIA = 'auth.mfa_via';
 
+    /** Mot de passe au moment du premier facteur : le changer annule un code encore attendu ailleurs. */
+    public const string MFA_EMPREINTE = 'auth.mfa_empreinte';
+
     /** Premier facteur réussi : l'utilisateur n'est PAS connecté tant que le code n'est pas validé. */
     public static function stockerMfaPendante(int $userId, string $type, bool $remember = false, string $via = 'password'): void
     {
@@ -67,7 +70,7 @@ class SessionHelper
 
     public static function effacerMfaPendante(): void
     {
-        session()->forget([self::MFA_USER_ID, self::MFA_TYPE, self::MFA_EXPIRES, self::MFA_REMEMBER, self::MFA_VIA]);
+        session()->forget([self::MFA_USER_ID, self::MFA_TYPE, self::MFA_EXPIRES, self::MFA_REMEMBER, self::MFA_VIA, self::MFA_EMPREINTE]);
     }
 
     public static function marquerMfaVerifie(): void

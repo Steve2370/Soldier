@@ -159,7 +159,7 @@ class AccesTest extends LegacySchemaAuditTestCase
 
     public function test_toutes_les_pages_privees_sans_connexion(): void
     {
-        $public = ['/', 'up', 'connexion', 'connexion/password', 'inscription', 'pricing', 'privacy', 'welcome', 'verification-mfa', 'verification-mfa/renvoyer',
+        $public = ['/', 'up', 'connexion', 'connexion/password', 'mot-de-passe/oublie', 'inscription', 'pricing', 'privacy', 'welcome', 'verification-mfa', 'verification-mfa/renvoyer',
             'passkeys/options-connexion', 'passkeys/connecter', 'stripe/webhook', 'resend/webhook', 'sanctum/csrf-cookie', 'storage/{path}', 'api/v2/auth/login', 'oauth/master-password'];
         $leaks = [];
         foreach (Route::getRoutes() as $route) {

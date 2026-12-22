@@ -83,6 +83,17 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(5)->by($request->ip());
         });
 
+        // Mot de passe oublié : la même limite que l'adresse ait un compte ou non. Le nombre de
+        // courriels par compte, toutes adresses IP confondues, est borné dans AccountPasswordReset.
+        RateLimiter::for('mot-de-passe-oublie', function (Request $request) {
+            $email = self::normaliserEmail($request->input('email'));
+
+            return [
+                Limit::perHour(5)->by('oublie:'.$email.'|'.$request->ip()),
+                Limit::perHour(20)->by('oublie-ip:'.$request->ip()),
+            ];
+        });
+
         // API v2 : le mot de passe du compte, par adresse et par IP.
         RateLimiter::for('vault-login', function (Request $request) {
             $email = self::normaliserEmail($request->input('email'));

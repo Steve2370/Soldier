@@ -96,7 +96,7 @@ exigence,niveau,avant,apres,preuve,attaques
 6.3.4,2,C,C,Tous les chemins finissent par la preuve du master password,mfa_contourne_en_ouvrant_directement_le_tableau_de_bord
 6.4.1,1,C,C,"Codes aléatoires de 10 minutes, liens signés et datés",
 6.4.2,1,C,C,Aucune question secrète,
-6.4.3,2,N,N,Aucune procédure de mot de passe du compte oublié,
+6.4.3,2,N,C,Le lien ne connecte pas : second facteur et master password restent exigés,mot_de_passe_oublie_ne_contourne_pas_le_second_facteur lien_de_reinitialisation_rejoue_ou_expire
 6.4.4,2,N,C,"Codes de récupération enfin montrés, une seule fois (SettingsAndMfaTest)",
 6.5.1,2,C,C,Un code ne sert qu'une fois,code_mfa_vole_puis_rejoue
 6.5.2,2,C,C,Codes hachés avec bcrypt,
@@ -209,7 +209,7 @@ exigence,niveau,avant,apres,preuve,attaques
 13.4.5,2,C,C,Aucune documentation d'API exposée ; /up ne répond que l'état,
 14.1.1,2,N,C,"docs/SECURITE.md, Données",
 14.1.2,2,N,C,"docs/SECURITE.md, Données",
-14.2.1,1,N,N,"Le jeton d'une invitation de partage est dans l'adresse (à usage unique, 72 heures, compte vérifié exigé)",
+14.2.1,1,N,N,"Le jeton d'une invitation de partage est dans l'adresse (à usage unique, 72 heures, compte vérifié exigé), comme celui d'un mot de passe oublié (à usage unique, 30 minutes)",
 14.2.2,2,N,C,La table de cache ne montre plus les sites utilisés,liste_des_sites_utilises_lue_dans_le_cache
 14.2.3,2,C,C,Aucun traqueur ni script tiers,
 14.2.4,2,N,C,"Journaux effacés après 90 jours, sans adresse",journaux_gardes_plus_longtemps_que_promis adresses_en_clair_dans_les_journaux base_de_donnees_volee

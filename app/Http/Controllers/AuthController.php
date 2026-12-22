@@ -191,6 +191,11 @@ class AuthController extends Controller
         }
 
         $user = User::findOrFail($userId);
+        if (! $this->mfaChallenge->stillValid($user)) {
+            SessionHelper::effacer();
+
+            return redirect()->route('connexion')->withErrors(['email' => 'Le mot de passe de ce compte a changé. Reconnectez-vous.']);
+        }
         if (! $this->mfaService->verifierCode($user, (string) $request->input('code'), SessionHelper::typeMfaPending())) {
             ActivityLogService::log('mfa_echec', 'Second facteur refusé', $user->id);
 

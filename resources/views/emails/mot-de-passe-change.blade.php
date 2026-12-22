@@ -10,6 +10,6 @@
     </x-emails.panel>
 
     <x-emails.text muted>C’était vous ? Vous n’avez rien à faire.</x-emails.text>
-    <x-emails.button :href="config('app.url').'/settings'" variant="danger">Ce n’était pas moi — sécuriser</x-emails.button>
+    <x-emails.button :href="config('app.url').'/mot-de-passe/oublie'" variant="danger">Ce n’était pas moi — reprendre mon compte</x-emails.button>
     <x-emails.signature />
 </x-emails.layout>

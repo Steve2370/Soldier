@@ -62,9 +62,10 @@
                         @enderror
                     </div>
 
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px; min-height: 32px;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 20px; min-height: 32px;">
                         <input type="checkbox" id="remember" name="remember" style="width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer;">
                         <label for="remember" style="margin: 0; font-size: 0.82rem; cursor: pointer; color: var(--text-secondary);">Se souvenir de moi</label>
+                        <a href="{{ route('mot-de-passe.oublie') }}" style="margin-left: auto; padding: 8px 0; font-size: 0.82rem; color: var(--accent-bright); text-decoration: none;">Mot de passe oublié ?</a>
                     </div>
 
                     <button type="submit" class="btn-primary" style="width: 100%; min-height: 50px;">

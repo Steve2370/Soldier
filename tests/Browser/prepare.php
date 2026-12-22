@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Auth\UserRegistrationService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Tests\Support\BrowserClient;
 
@@ -38,6 +39,10 @@ if (($argv[1] ?? '') === 'init') {
     $admin->forceFill(['is_admin' => true])->save();
     $target = User::factory()->create(['name' => 'Disposable Admin Target', 'email' => 'admin-target@example.test']);
     echo json_encode(['id' => $target->id, 'email' => $target->email], JSON_THROW_ON_ERROR);
+} elseif (($argv[1] ?? '') === 'reset') {
+    // Le courriel reste dans la mémoire du serveur de test : même lien, créé ici.
+    $user = User::firstWhere('email', 'forgetful@example.test') ?? User::factory()->create(['name' => 'Forgetful Person', 'email' => 'forgetful@example.test']);
+    echo route('mot-de-passe.lien', ['user' => $user->id, 'token' => Password::broker()->createToken($user)], false);
 } elseif (($argv[1] ?? '') === 'sharing') {
     $owner = User::where('email', 'browser@example.test')->sole();
     $owner->forceFill(['family_granted_at' => now()])->save();

@@ -20,6 +20,9 @@ Schedule::command('model:prune', ['--model' => [
     SiteVisit::class,
 ]])->daily();
 
+// Liens de mot de passe oublié expirés.
+Schedule::command('auth:clear-resets')->daily();
+
 // DB-IP publie sa base au début du mois.
 Schedule::command('soldier:mettre-a-jour-pays')->monthlyOn(3, '04:20');
 

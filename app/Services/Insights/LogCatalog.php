@@ -35,6 +35,8 @@ final class LogCatalog
         'passkey_supprimee' => ['Passkey supprimée', 'securite', 'neutre'],
         'master_password_change' => ['Master password changé', 'securite', 'neutre'],
         'mot_de_passe_change' => ['Mot de passe changé', 'securite', 'neutre'],
+        'mot_de_passe_oublie' => ['Mot de passe oublié demandé', 'securite', 'neutre'],
+        'mot_de_passe_reinitialise' => ['Mot de passe réinitialisé par courriel', 'securite', 'neutre'],
         'session_revoquee' => ['Session fermée', 'securite', 'neutre'],
         'sessions_revoquees' => ['Autres sessions fermées', 'securite', 'neutre'],
         'coffre_deverrouille' => ['Coffre déverrouillé', 'coffre', 'neutre'],
@@ -89,12 +91,12 @@ final class LogCatalog
     }
 
     /**
-     * Condition SQL : le titulaire a vraiment fait quelque chose. Un mot de passe refusé peut
-     * venir d'un attaquant, et une action d'administration n'est pas un usage du produit.
+     * Condition SQL : le titulaire a vraiment fait quelque chose. Un mot de passe refusé ou
+     * déclaré oublié peut venir d'un attaquant, et une action d'administration n'est pas un usage du produit.
      */
     public static function activitySql(string $alias): string
     {
-        $excluded = [...self::LOGIN_FAILED, ...self::actionsOf('admin'), ...self::actionsOf('alerte'), 'famille_abonnement_expire', 'compte_supprime'];
+        $excluded = [...self::LOGIN_FAILED, ...self::actionsOf('admin'), ...self::actionsOf('alerte'), 'mot_de_passe_oublie', 'famille_abonnement_expire', 'compte_supprime'];
 
         return "{$alias}.user_id IS NOT NULL AND {$alias}.action NOT IN ".Sql::in($excluded);
     }

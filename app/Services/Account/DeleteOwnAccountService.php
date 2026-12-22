@@ -49,6 +49,7 @@ final readonly class DeleteOwnAccountService
             $user->mfa()->delete();
             $user->passKeys()->delete();
             $user->tokens()->delete();
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             ActivityLog::oublierAdresse($user->email);
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->forceFill(['avatar' => null, 'remember_token' => null])->save();

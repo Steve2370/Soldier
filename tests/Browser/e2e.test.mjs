@@ -150,6 +150,51 @@ test('real generator, settings and trash pages render without script errors', as
     assert.deepEqual(errors, []);
 });
 
+test('forgotten account password: request, new password, then a normal login', async () => {
+    const link = execFileSync('php', ['tests/Browser/prepare.php', 'reset'], { cwd: root, env, encoding: 'utf8' }).trim();
+    const context = await browser.newContext({ viewport: { width: 360, height: 740 } });
+    const guest = await context.newPage();
+    guest.on('pageerror', error => errors.push(error.message));
+    guest.on('console', message => { if (/Content.Security.Policy|Alpine/.test(message.text())) errors.push(`${guest.url()} ${message.text()}`); });
+    const shot = async name => {
+        await guest.waitForTimeout(700);
+        assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} must fit a phone`);
+        await guest.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, `oublie-${name}.png`), fullPage: true });
+    };
+    await guest.goto(`${origin}/connexion`);
+    await guest.locator('[name=email]').fill('unknown@example.test');
+    await guest.getByRole('button', { name: 'Continuer →' }).click();
+    await shot('connexion');
+    await guest.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
+    assert.equal(await guest.locator('[name=email]').inputValue(), 'unknown@example.test');
+    await shot('demande');
+    await guest.getByRole('button', { name: 'Recevoir le lien' }).click();
+    await guest.getByRole('heading', { name: 'Vérifiez vos courriels' }).waitFor();
+    await shot('envoye');
+
+    await guest.goto(origin + link);
+    await guest.waitForURL('**/mot-de-passe/nouveau');
+    const choose = async password => {
+        await guest.locator('[name=nouveau_mot_de_passe]').fill(password);
+        await guest.locator('[name=nouveau_mot_de_passe_confirmation]').fill(password);
+        await guest.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    };
+    await choose('123456789012');
+    await guest.locator('.error-msg').waitFor();
+    await guest.getByRole('button', { name: 'Afficher ou masquer le mot de passe' }).click();
+    assert.equal(await guest.locator('[name=nouveau_mot_de_passe]').getAttribute('type'), 'text');
+    await shot('nouveau');
+    await choose('velours-tambour-92-orage');
+    await guest.waitForURL('**/connexion/password');
+    await guest.locator('[name=password]').fill('velours-tambour-92-orage');
+    await guest.getByRole('button', { name: 'Continuer' }).click();
+    await guest.waitForURL('**/deverrouiller**');
+    await guest.goto(origin + link);
+    await guest.getByText('Ce lien n’est plus valable').waitFor();
+    await context.close();
+    assert.deepEqual(errors, []);
+});
+
 test('TOTP setup asks for the master password and draws the QR code', async () => {
     await page.goto(origin + '/settings');
     await page.getByRole('button', { name: 'Configurer', exact: true }).click();
@@ -249,7 +294,7 @@ test('public and error pages respect the content security policy', async () => {
     guest.on('pageerror', error => problems.push(error.message));
     guest.on('console', message => { if (/Content.Security.Policy|Alpine|CSP/.test(message.text())) problems.push(`${guest.url()} ${message.text()}`); });
     await guest.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-    for (const path of ['/', '/pricing', '/privacy', '/connexion', '/inscription', '/page-absente']) {
+    for (const path of ['/', '/pricing', '/privacy', '/connexion', '/inscription', '/mot-de-passe/oublie', '/page-absente']) {
         await guest.goto(origin + path);
         await guest.waitForTimeout(150);
     }
@@ -508,7 +553,7 @@ test('light theme covers the whole site with readable text', async () => {
     for (const path of ['/dashboard', service, `${service}/modifier`, '/services/creer', '/corbeille', '/generateur', '/partage', '/famille', '/settings', '/settings/sessions', '/admin', '/admin/connexions', '/pricing/succes?session_id=cs_fake']) {
         problems.push(...await visit(page, path));
     }
-    for (const path of ['/welcome', '/pricing', '/privacy', '/connexion', '/inscription', '/page-absente']) problems.push(...await visit(guest, path));
+    for (const path of ['/welcome', '/pricing', '/privacy', '/connexion', '/inscription', '/mot-de-passe/oublie', '/page-absente']) problems.push(...await visit(guest, path));
     await guest.setViewportSize({ width: 360, height: 740 });
     for (const path of ['/welcome', '/pricing', '/privacy', '/connexion']) {
         await guest.goto(origin + path);
