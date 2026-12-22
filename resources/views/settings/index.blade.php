@@ -30,7 +30,7 @@
         </div>
 
         @if($codesRecuperation !== [])
-            <div class="card s-hud" role="alert" style="margin-bottom: 14px; border-color: rgba(242,181,68,0.5);">
+            <div class="card s-hud" role="alert" style="margin-bottom: 14px; border-color: rgb(var(--c-jaune) / 0.5);">
                 <h2 style="font-size: 0.95rem; color: var(--text-primary); margin-bottom: 6px;">Vos codes de récupération</h2>
                 <p style="font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px;">
                     Chaque code remplace une fois votre application si vous perdez votre téléphone. Notez-les maintenant, hors de cet appareil : ils ne seront plus jamais affichés.
@@ -47,7 +47,7 @@
                 <span class="s-scan-line" aria-hidden="true"></span>
                 <div style="position: relative; width: 112px; height: 112px; flex-shrink: 0;">
                     <svg width="112" height="112" viewBox="0 0 112 112" style="transform: rotate(-90deg);" aria-hidden="true">
-                        <circle cx="56" cy="56" r="46" fill="none" stroke="#12202e" stroke-width="8"/>
+                        <circle cx="56" cy="56" r="46" fill="none" stroke="var(--ligne)" stroke-width="8"/>
                         <circle class="s-gauge-arc" cx="56" cy="56" r="46" fill="none" stroke="{{ $niveauProtection >= 80 ? 'var(--neon)' : 'var(--warning)' }}" stroke-width="8" stroke-linecap="round" data-gauge="{{ $niveauProtection }}"/>
                     </svg>
                     <div style="position: absolute; inset: 0; display: grid; place-items: center; text-align: center;">
@@ -154,7 +154,7 @@
                     @if(!$mfaTotp?->actif)
                         <button @click="configurerTotp('{{ route('settings.totp.configurer') }}')" class="btn-secondary" style="padding: 8px 16px; font-size: 0.8125rem; flex-shrink: 0;">Configurer</button>
                     @else
-                        <button type="button" @click="showDesactiverTotp = true" class="btn-secondary" style="padding: 8px 16px; font-size: 0.8125rem; flex-shrink: 0; color: var(--danger); border-color: rgba(255,90,100,0.3);">
+                        <button type="button" @click="showDesactiverTotp = true" class="btn-secondary" style="padding: 8px 16px; font-size: 0.8125rem; flex-shrink: 0; color: var(--danger); border-color: rgb(var(--c-rouge) / 0.3);">
                             Désactiver
                         </button>
                     @endif
@@ -348,7 +348,7 @@
                 <div style="display: flex; align-items: center; gap: 20px;" x-data="avatarUpload()">
 
                     <div style="position: relative; flex-shrink: 0;">
-                        <div style="width: 88px; height: 88px; border-radius: 50%; overflow: hidden; border: 2px solid var(--border-bright); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #12263a, #1d5b80); font-size: 1.25rem; color: #e6f7ff; box-shadow: 0 0 22px rgba(79,195,247,.35); flex-shrink: 0;">
+                        <div style="width: 88px; height: 88px; border-radius: 50%; overflow: hidden; border: 2px solid var(--border-bright); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--bg-hover), #1d5b80); font-size: 1.25rem; color: var(--text-primary); box-shadow: 0 0 22px rgb(var(--c-bleu) / .35); flex-shrink: 0;">
                             @if(auth()->user()->avatar)
                                 <img src="{{ Storage::url(auth()->user()->avatar) }}" style="width: 100%; height: 100%; object-fit: cover;">
                             @else
@@ -380,7 +380,7 @@
                             @if(auth()->user()->avatar)
                                 <form method="POST" action="{{ route('settings.avatar.supprimer') }}">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="btn-secondary" style="font-size: 0.8375rem; padding: 8px 14px; color: var(--danger); border-color: rgba(255,90,100,0.3);">
+                                    <button type="submit" class="btn-secondary" style="font-size: 0.8375rem; padding: 8px 14px; color: var(--danger); border-color: rgb(var(--c-rouge) / 0.3);">
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                                         Supprimer
                                     </button>
@@ -395,7 +395,7 @@
                 <h3 style="font-size: 0.9375rem; color: var(--text-primary); margin-bottom: 18px;">Informations du compte</h3>
 
                 <div style="display: flex; align-items: center; gap: 14px; padding: 14px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px;">
-                    <div style="width: 48px; height: 48px; border-radius: 50%; overflow: hidden; border: 2px solid var(--border-bright); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #12263a, #1d5b80); font-size: 1.25rem; color: #e6f7ff; box-shadow: 0 0 22px rgba(79,195,247,.35); flex-shrink: 0;">
+                    <div style="width: 48px; height: 48px; border-radius: 50%; overflow: hidden; border: 2px solid var(--border-bright); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--bg-hover), #1d5b80); font-size: 1.25rem; color: var(--text-primary); box-shadow: 0 0 22px rgb(var(--c-bleu) / .35); flex-shrink: 0;">
                         @if(auth()->user()->avatar)
                             <img src="{{ Storage::url(auth()->user()->avatar) }}" style="width: 100%; height: 100%; object-fit: cover;">
                         @else
@@ -459,7 +459,7 @@
                 </form>
             </div>
 
-            <div class="card" style="border-color: rgba(255,90,100,0.3); margin-bottom: 14px;" x-data="{ confirmer: @js($errors->has('suppression')) }">
+            <div class="card" style="border-color: rgb(var(--c-rouge) / 0.3); margin-bottom: 14px;" x-data="{ confirmer: @js($errors->has('suppression')) }">
                 <h3 style="font-size: 0.9375rem; color: var(--danger); margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                     Supprimer le compte
@@ -470,7 +470,7 @@
 
                 <div x-show="!confirmer">
                     <button type="button" @click="confirmer = true"
-                            class="btn-secondary" style="color: var(--danger); border-color: rgba(255,90,100,0.3); font-size: 0.875rem;">
+                            class="btn-secondary" style="color: var(--danger); border-color: rgb(var(--c-rouge) / 0.3); font-size: 0.875rem;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                         Supprimer mon compte
                     </button>
@@ -539,8 +539,8 @@
                             elseif (str_contains($ua, 'Safari')) $browser = 'Safari';
                             else $browser = 'Navigateur inconnu';
                         @endphp
-                        <div style="background:var(--bg-elevated); border:1px solid {{ $isCurrent ? 'rgba(79,195,247,0.4)' : 'var(--border)' }}; border-radius:10px; padding:14px 16px; display:flex; align-items:center; gap:14px;">
-                            <div style="width:40px; height:40px; border-radius:9px; background:rgba(79,195,247,0.1); border:1px solid rgba(79,195,247,0.2); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        <div style="background:var(--bg-elevated); border:1px solid {{ $isCurrent ? 'rgb(var(--c-bleu) / 0.4)' : 'var(--border)' }}; border-radius:10px; padding:14px 16px; display:flex; align-items:center; gap:14px;">
+                            <div style="width:40px; height:40px; border-radius:9px; background:rgb(var(--c-bleu) / 0.1); border:1px solid rgb(var(--c-bleu) / 0.2); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 @if($device === 'Mobile')
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-bright)" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                                 @elseif($device === 'Tablette')
@@ -576,7 +576,7 @@
     </div>
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .settings-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 14px; background: rgba(4,10,16,.85); }
+        .settings-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 14px; background: rgb(var(--c-champ) / .85); }
         .onglet, .onglet-active {
             min-height: 40px; padding: 8px 20px;
             font-family: var(--font-display); font-size: 0.82rem; letter-spacing: .04em;
@@ -584,8 +584,8 @@
             color: var(--text-muted);
             transition: color .2s, background .2s, border-color .2s, box-shadow .2s;
         }
-        .onglet:hover { color: var(--text-primary); background: rgba(79,195,247,.06); }
-        .onglet-active { color: #e6f7ff; background: rgba(45,159,212,.16); border-color: rgba(79,195,247,.45); box-shadow: 0 0 18px rgba(79,195,247,.22); }
+        .onglet:hover { color: var(--text-primary); background: rgb(var(--c-bleu) / .06); }
+        .onglet-active { color: var(--text-primary); background: rgb(var(--c-accent) / .16); border-color: rgb(var(--c-bleu) / .45); box-shadow: 0 0 18px rgb(var(--c-bleu) / .22); }
         .settings-shield { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; position: relative; overflow: hidden; }
         .settings-shield .s-gauge-arc { transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 6px currentColor); }
         @media (max-width: 640px) {

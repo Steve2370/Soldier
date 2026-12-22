@@ -459,3 +459,69 @@ test('family sharing on mobile refuses an empty selection and invites only membe
     }
     assert.deepEqual(errors, []);
 });
+
+/** Textes trop peu contrastés (WCAG AA) : couleur du texte contre les fonds superposés de ses parents. */
+const lowContrast = target => target.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const over = (color, under) => {
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = `rgb(${under})`; canvas.fillRect(0, 0, 1, 1);
+        canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1);
+        return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const light = rgb => rgb.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const found = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode.parentElement;
+        if (!walker.currentNode.textContent.trim() || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || node.closest('[aria-hidden="true"], :disabled, option, script, style, .s-sr')) continue;
+        const parents = []; for (let e = node; e; e = e.parentElement) parents.unshift(e);
+        const back = parents.reduce((under, e) => over(getComputedStyle(e).backgroundColor, under), [255, 255, 255]);
+        const style = getComputedStyle(node); const [a, b] = [light(back), light(over(style.color, back))].sort((x, y) => y - x);
+        const ratio = (a + .05) / (b + .05);
+        if (ratio < (parseFloat(style.fontSize) >= 24 ? 3 : 4.5)) found.add(`${location.pathname} « ${walker.currentNode.textContent.trim().slice(0, 40)} » ${ratio.toFixed(1)} ${style.color} / ${back}`);
+    }
+    return [...found];
+});
+
+test('light theme covers the whole site with readable text', async () => {
+    const service = await (async () => {
+        await page.goto(origin + '/dashboard');
+        const link = page.locator('a[href*="/services/"]:not([href$="/creer"])').first();
+        await link.waitFor();
+        return new URL(await link.getAttribute('href'), origin).pathname.replace(/\/modifier$/, '');
+    })();
+    await page.getByRole('button', { name: 'Thème clair' }).click();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addCookies([{ name: 'soldier-theme', value: 'clair', url: origin }]);
+    const guest = await context.newPage();
+    const visit = async (target, path) => {
+        await target.goto(origin + path);
+        assert.equal(await target.evaluate(() => document.documentElement.dataset.theme), 'clair', path);
+        await target.waitForTimeout(900);
+        const name = path.replace(/\W+/g, '-').replace(/\d+/, 'x');
+        await target.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, `clair${name}.png`), fullPage: true });
+        return lowContrast(target);
+    };
+    const problems = [];
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const path of ['/dashboard', service, `${service}/modifier`, '/services/creer', '/corbeille', '/generateur', '/partage', '/famille', '/settings', '/settings/sessions', '/admin', '/admin/connexions', '/pricing/succes?session_id=cs_fake']) {
+        problems.push(...await visit(page, path));
+    }
+    for (const path of ['/welcome', '/pricing', '/privacy', '/connexion', '/inscription', '/page-absente']) problems.push(...await visit(guest, path));
+    await guest.setViewportSize({ width: 360, height: 740 });
+    for (const path of ['/welcome', '/pricing', '/privacy', '/connexion']) {
+        await guest.goto(origin + path);
+        assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${path} must fit a phone`);
+        const bar = await guest.locator('.navbar :is(a, button), .privacy-guest-nav :is(a, button)').evaluateAll(items => items.map(item => item.getBoundingClientRect()).filter(box => box.width).map(box => [box.left, box.right]).sort((a, b) => a[0] - b[0]));
+        assert.ok(bar.length >= 4 && bar[0][1] - bar[0][0] >= 36 && bar.every(([left, right], i) => right <= 360 && left >= (i ? bar[i - 1][1] : 0)), `${path}: ${JSON.stringify(bar)}`);
+        await guest.waitForTimeout(700);
+        await guest.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, `clair-mobile${path.replace('/', '-')}.png`) });
+    }
+    await context.close();
+    await page.goto(origin + '/dashboard');
+    await page.getByRole('button', { name: 'Thème clair' }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'sombre');
+    assert.deepEqual(problems, []);
+    assert.deepEqual(errors, []);
+});

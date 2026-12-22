@@ -30,7 +30,7 @@
                     <p style="color: var(--text-muted); font-size: 0.85rem;">Votre master password vous sera demandé ensuite : il ne quitte jamais ce navigateur.</p>
                 </div>
 
-                <div style="background: rgba(4,10,16,0.9); border: 1px solid #22364a; border-radius: 999px; padding: 6px 6px 6px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div style="background: rgb(var(--c-champ) / 0.9); border: 1px solid var(--trait); border-radius: 999px; padding: 6px 6px 6px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" style="flex-shrink: 0;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                         <span class="s-mono" style="font-size: 0.85rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ session('login_email') }}</span>

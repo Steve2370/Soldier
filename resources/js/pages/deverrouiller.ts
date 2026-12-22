@@ -42,7 +42,7 @@ export function deverrouiller(options: { nouveau: boolean; retour: string | null
         entropie: 0,
         forceSegments: 0,
         forceLabel: '',
-        forceColor: '#16283a',
+        forceColor: 'var(--ligne)',
         conseil: '',
 
         init(): void {

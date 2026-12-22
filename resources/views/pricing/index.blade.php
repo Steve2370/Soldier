@@ -105,7 +105,7 @@
                             Gérer mon abonnement →
                         </a>
                     @elseif(auth()->user()->family_granted_at)
-                        <a href="{{ route('famille.index') }}" class="btn-secondary pricing-cta" style="color: var(--neon); border-color: rgba(61,245,192,0.45);">Votre accès Famille est offert →</a>
+                        <a href="{{ route('famille.index') }}" class="btn-secondary pricing-cta" style="color: var(--neon); border-color: rgb(var(--c-vert) / 0.45);">Votre accès Famille est offert →</a>
                     @else
                         <form method="POST" action="{{ route('pricing.checkout') }}">
                             @csrf
@@ -175,24 +175,24 @@
     .pricing-hero { position: relative; padding: 90px 16px 56px; text-align: center; max-width: 760px; margin: 0 auto; }
     .pricing-hero h1 { font-size: clamp(2rem, 5vw, 3.3rem); font-weight: 400; line-height: 1.15; margin: 18px 0 16px; }
     .pricing-lead { font-size: 1rem; color: var(--text-secondary); line-height: 1.75; max-width: 540px; margin: 0 auto; }
-    .pricing-alert { margin: 0 auto 24px; max-width: 560px; padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(255,90,100,.5); background: rgba(255,90,100,.08); color: var(--danger); box-shadow: 0 0 24px rgba(255,90,100,.15); }
+    .pricing-alert { margin: 0 auto 24px; max-width: 560px; padding: 16px 20px; border-radius: 12px; border: 1px solid rgb(var(--c-rouge) / .5); background: rgb(var(--c-rouge) / .08); color: var(--danger); box-shadow: 0 0 24px rgb(var(--c-rouge) / .15); }
     .pricing-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-    .pricing-card { position: relative; display: flex; flex-direction: column; padding: 40px; border-radius: 24px; background: rgba(4,10,16,0.85); border: 1px solid var(--border); backdrop-filter: blur(14px); transition: transform .3s, box-shadow .3s; }
-    .pricing-card:hover { transform: translateY(-4px); box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 30px rgba(79,195,247,.12); }
-    .pricing-card-hot { background: rgba(6,16,26,0.92); box-shadow: 0 0 50px rgba(61,245,192,.08); }
-    .pricing-popular { position: absolute; top: 20px; right: 20px; padding: 4px 12px; border-radius: 999px; font-family: var(--font-mono); font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; color: #02130e; background: var(--neon); box-shadow: 0 0 18px rgba(61,245,192,.6); animation: s-breathe 2.4s infinite; }
-    .pricing-icon { width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 20px; border-radius: 12px; background: var(--accent-dim); border: 1px solid rgba(79,195,247,.3); }
-    .pricing-icon-hot { background: rgba(61,245,192,.08); border-color: rgba(61,245,192,.4); box-shadow: 0 0 22px rgba(61,245,192,.2); }
+    .pricing-card { position: relative; display: flex; flex-direction: column; padding: 40px; border-radius: 24px; background: rgb(var(--c-champ) / 0.85); border: 1px solid var(--border); backdrop-filter: blur(14px); transition: transform .3s, box-shadow .3s; }
+    .pricing-card:hover { transform: translateY(-4px); box-shadow: 0 18px 50px var(--ombre), 0 0 30px rgb(var(--c-bleu) / .12); }
+    .pricing-card-hot { background: rgb(var(--c-carte) / 0.92); box-shadow: 0 0 50px rgb(var(--c-vert) / .08); }
+    .pricing-popular { position: absolute; top: 20px; right: 20px; padding: 4px 12px; border-radius: 999px; font-family: var(--font-mono); font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; color: var(--sur-accent); background: var(--neon); box-shadow: 0 0 18px rgb(var(--c-vert) / .6); animation: s-breathe 2.4s infinite; }
+    .pricing-icon { width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 20px; border-radius: 12px; background: var(--accent-dim); border: 1px solid rgb(var(--c-bleu) / .3); }
+    .pricing-icon-hot { background: rgb(var(--c-vert) / .08); border-color: rgb(var(--c-vert) / .4); box-shadow: 0 0 22px rgb(var(--c-vert) / .2); }
     .pricing-plan { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
     .pricing-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; }
     .pricing-price span { font-size: 3rem; color: var(--text-primary); }
     .pricing-price small { font-size: .9rem; color: var(--text-muted); }
     .pricing-desc { font-size: .875rem; color: var(--text-secondary); line-height: 1.6; }
     .pricing-features { flex: 1; padding-top: 24px; margin-bottom: 32px; border-top: 1px solid var(--border); }
-    .pricing-feature { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(79,195,247,.06); font-size: .875rem; color: var(--text-secondary); }
+    .pricing-feature { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgb(var(--c-bleu) / .06); font-size: .875rem; color: var(--text-secondary); }
     .pricing-cta { width: 100%; justify-content: center; text-align: center; text-decoration: none; padding: 14px; }
     .pricing-h2 { font-size: 1.6rem; font-weight: 400; text-align: center; margin-bottom: 32px; }
-    .pricing-faq { padding: 18px 0; border-bottom: 1px solid rgba(79,195,247,.08); }
+    .pricing-faq { padding: 18px 0; border-bottom: 1px solid rgb(var(--c-bleu) / .08); }
     .pricing-faq:last-child { border-bottom: 0; }
     .pricing-faq button { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; background: none; border: none; cursor: pointer; color: var(--text-primary); font-family: var(--font-display); font-size: .9rem; }
     .pricing-faq.is-open button span { color: var(--accent-ultra); }

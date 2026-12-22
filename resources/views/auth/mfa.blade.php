@@ -12,7 +12,7 @@
                     <span class="s-ring-b"></span>
                     <span class="s-ring"></span>
                     <span class="s-radar"></span>
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ultra)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="position: relative; filter: drop-shadow(0 0 8px rgba(79,195,247,.9));"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ultra)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="position: relative; filter: drop-shadow(0 0 8px rgb(var(--c-bleu) / .9));"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
                 </div>
                 <h1 style="font-size: 1.65rem; font-weight: 400; color: var(--text-primary);">
                     Vérification
@@ -43,7 +43,7 @@
                         placeholder="000000"
                         autocomplete="one-time-code"
                         autofocus
-                        style="text-align: center; font-size: 1.6rem; letter-spacing: 0.3em; padding: 16px; color: var(--neon); text-shadow: 0 0 10px rgba(61,245,192,.6);"
+                        style="text-align: center; font-size: 1.6rem; letter-spacing: 0.3em; padding: 16px; color: var(--neon); text-shadow: 0 0 10px rgb(var(--c-vert) / .6);"
                         data-format-code
                     >
                     <p style="font-size: .75rem; color: var(--text-muted); text-align: center; margin-top: 10px;">Vous pouvez aussi utiliser un code de récupération.</p>
@@ -56,10 +56,10 @@
                 </div>
 
                 @if(session('auth.mfa_type') === 'totp')
-                    <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: rgba(4,10,16,.9); border: 1px solid var(--border); margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: rgb(var(--c-champ) / .9); border: 1px solid var(--border); margin-bottom: 20px;">
                         <svg viewBox="0 0 36 36" aria-hidden="true" style="width: 36px; height: 36px; transform: rotate(-90deg); flex-shrink: 0;">
-                            <circle cx="18" cy="18" r="15" fill="none" stroke="#16283a" stroke-width="3"/>
-                            <circle data-totp-ring cx="18" cy="18" r="15" fill="none" stroke="var(--neon)" stroke-width="3" stroke-linecap="round" style="transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 4px rgba(61,245,192,.9));"/>
+                            <circle cx="18" cy="18" r="15" fill="none" stroke="var(--ligne)" stroke-width="3"/>
+                            <circle data-totp-ring cx="18" cy="18" r="15" fill="none" stroke="var(--neon)" stroke-width="3" stroke-linecap="round" style="transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 4px rgb(var(--c-vert) / .9));"/>
                         </svg>
                         <p class="s-mono" style="font-size: 12px; color: var(--text-secondary);">Nouveau code dans <span data-totp-left style="color: var(--neon);">30</span> s</p>
                     </div>

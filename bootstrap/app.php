@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
         $middleware->web(append: [RecordSiteVisit::class]);
-        // Choix du thème, écrit par le navigateur (resources/js/admin/theme.ts) : ni secret, ni identifiant.
+        // Choix du thème, écrit par le navigateur (resources/js/ui/theme.ts) : ni secret, ni identifiant.
         $middleware->encryptCookies(except: ['soldier-theme']);
         $middleware->redirectGuestsTo(fn () => route('connexion'));
         $middleware->alias([

@@ -1,68 +1,70 @@
-/* Thème clair. Actif quand <html data-theme="clair"> (voir layouts/app.blade.php).
-   D'abord les jetons, qui suffisent aux pages bâties dessus, puis les morceaux de la
-   coquille dont les couleurs sont écrites en dur dans soldier-theme.css.
-   Pour l'étendre au coffre : importer ce fichier dans app.css et corriger ces pages. */
+/* Thème clair, quand <html data-theme="clair"> (App\Helpers\Theme). Les pages n'utilisent que
+   des jetons : on les remplace ici, puis on retire ce qui n'a de sens que sur fond noir. */
 html[data-theme="clair"] {
     color-scheme: light;
     --bg-base: #f3f7fa;
     --bg-surface: #ffffff;
     --bg-elevated: #ffffff;
-    --bg-hover: #e8f0f6;
+    --bg-hover: #e3edf4;
     --bg-card: #ffffff;
     --border: #d3dfe8;
     --border-bright: #a9bccb;
-    --accent: #1a76a3;
-    --accent-bright: #1a76a3;
-    --accent-ultra: #12658d;
-    --accent-dim: rgba(26, 118, 163, .1);
+    --trait: #8fa3b3;
+    --ligne: #d3dfe8;
+    --accent: #146690;
+    --accent-bright: #146690;
+    --accent-ultra: #0f5578;
+    --accent-dim: rgba(20, 102, 144, .1);
     --accent-glow: transparent;
-    --neon: #08795a;
-    --neon-soft: #08795a;
-    --success: #08795a;
+    --neon: #066b4f;
+    --neon-soft: #066b4f;
+    --success: #066b4f;
     --warning: #8a5800;
     --danger: #c02632;
-    --info: #1a76a3;
+    --orange: #b04a10;
+    --info: #146690;
+    --text-fort: #0d1b2a;
     --text-primary: #0d1b2a;
     --text-secondary: #33475b;
     --text-muted: #56697c;
+    --text-faint: #5f7284;
+    --lien: #0f5578;
     --sur-accent: #ffffff;
+    --teinte-bleu: #0f5578;
+    --teinte-rouge: #b3202b;
+    --teinte-jaune: #8a5800;
+    --ombre: rgba(13, 27, 42, .16);
+    --voile: rgba(13, 27, 42, .45);
+
+    --c-bleu: 20 102 144;
+    --c-accent: 20 102 144;
+    --c-vert: 6 107 79;
+    --c-rouge: 192 38 50;
+    --c-jaune: 176 112 0;
+    --c-voile: 13 27 42;
+    --c-base: 243 247 250;
+    --c-champ: 255 255 255;
+    --c-carte: 255 255 255;
+    --c-relief: 232 240 246;
+
     --serie-a: #1f86b8;
     --serie-b: #d03a46;
     --adm-panel: #ffffff;
     --adm-soft: rgba(51, 71, 91, .08);
     --adm-line: #e3ebf1;
-    --adm-link: #12658d;
 }
-[data-theme="clair"] body > .s-backdrop { display: none; }
-[data-theme="clair"] ::selection { background: rgba(26, 118, 163, .22); color: #0d1b2a; }
-[data-theme="clair"] ::-webkit-scrollbar-track { background: #e8f0f6; }
-[data-theme="clair"] ::-webkit-scrollbar-thumb { background: #a9bccb; }
 
-[data-theme="clair"] :is(.sidebar, .mobile-topbar) { background: #ffffff; border-color: var(--border); }
+/* Décor de nuit : vidéo, néons et halos */
+[data-theme="clair"] .s-backdrop video,
+[data-theme="clair"] body > .s-backdrop,
 [data-theme="clair"] .sidebar::after { display: none; }
-[data-theme="clair"] .sidebar > div:last-child { border-top-color: var(--border) !important; }
-[data-theme="clair"] .sidebar-brand:hover { color: var(--text-primary); }
-[data-theme="clair"] .sidebar .card { background: var(--bg-base); }
-[data-theme="clair"] .sidebar .card span span { color: var(--accent) !important; }
-[data-theme="clair"] .sidebar .card svg { stroke: var(--warning); }
-[data-theme="clair"] .nav-section-label { color: var(--text-muted); }
-[data-theme="clair"] .nav-item { color: var(--text-secondary); }
-[data-theme="clair"] .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
-[data-theme="clair"] .nav-item.active { background: var(--accent-dim); color: var(--accent-ultra); }
-[data-theme="clair"] .nav-item:is(:hover, .active) svg { filter: none; }
-[data-theme="clair"] .mobile-menu-btn { color: var(--text-primary); }
-[data-theme="clair"] .s-session-bar { background: var(--border); }
-[data-theme="clair"] .s-session-bar > span { box-shadow: none; }
-[data-theme="clair"] .s-chip { background: var(--bg-hover); color: var(--text-secondary); border-color: var(--border-bright); }
-[data-theme="clair"] .s-chip-ok { color: var(--neon-soft); background: rgba(8, 121, 90, .08); border-color: rgba(8, 121, 90, .35); }
-[data-theme="clair"] .s-dot { animation: none; }
-
-[data-theme="clair"] .input { background: #ffffff; border-color: #8fa3b3; }
-[data-theme="clair"] .input:focus { box-shadow: 0 0 0 3px rgba(26, 118, 163, .2); }
-[data-theme="clair"] .input::placeholder { color: #667a8c; }
-[data-theme="clair"] .btn-primary, [data-theme="clair"] .btn-primary:hover { color: #ffffff; box-shadow: none; }
-[data-theme="clair"] .btn-primary:hover { background: var(--accent-ultra); }
-[data-theme="clair"] .btn-secondary { background: #ffffff; border-color: var(--border-bright); }
-[data-theme="clair"] .btn-secondary:hover { background: var(--bg-hover); color: var(--text-primary); box-shadow: none; }
-[data-theme="clair"] .btn-danger, [data-theme="clair"] .btn-danger:hover { color: var(--danger); border-color: var(--danger); box-shadow: none; }
-[data-theme="clair"] .toast-item { background: #ffffff; box-shadow: 0 12px 32px rgba(13, 27, 42, .18); }
+[data-theme="clair"] .s-floor { opacity: .35; }
+[data-theme="clair"] * { text-shadow: none !important; }
+[data-theme="clair"] .s-neon-danger { color: var(--danger); }
+[data-theme="clair"] :is(.nav-item svg, .eye-btn, .s-gauge-arc, .s-lock svg) { filter: none; }
+[data-theme="clair"] .s-radar { mix-blend-mode: multiply; }
+[data-theme="clair"] :is(.btn-primary, .btn-secondary, .btn-danger, .btn-nav-connexion, .btn-nav-inscription, .s-btn-oauth, .s-session-bar > span):is(*, :hover) { box-shadow: none; }
+[data-theme="clair"] :is(.btn-primary, .btn-nav-inscription):hover { background: var(--accent-ultra); color: var(--sur-accent); }
+[data-theme="clair"] .btn-primary::after { opacity: .4; }
+[data-theme="clair"] .card { box-shadow: 0 1px 3px rgba(13, 27, 42, .06); }
+[data-theme="clair"] .s-scan-line { opacity: .25; }

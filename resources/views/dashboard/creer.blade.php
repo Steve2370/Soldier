@@ -32,7 +32,7 @@
                                            {{ $loop->first ? 'checked' : '' }}
                                            x-model="coffreChoisi"
                                            style="display:none;">
-                                    <div :style="coffreChoisi === '{{ $coffre->id }}' ? 'width:18px; height:18px; border-radius:50%; border:2px solid var(--accent); background:var(--accent); display:flex; align-items:center; justify-content:center; flex-shrink:0;' : 'width:18px; height:18px; border-radius:50%; border:2px solid rgba(255,255,255,0.2); background:transparent; display:flex; align-items:center; justify-content:center; flex-shrink:0;'">
+                                    <div :style="coffreChoisi === '{{ $coffre->id }}' ? 'width:18px; height:18px; border-radius:50%; border:2px solid var(--accent); background:var(--accent); display:flex; align-items:center; justify-content:center; flex-shrink:0;' : 'width:18px; height:18px; border-radius:50%; border:2px solid rgb(var(--c-voile) / 0.2); background:transparent; display:flex; align-items:center; justify-content:center; flex-shrink:0;'">
                                         <div x-show="coffreChoisi === '{{ $coffre->id }}'" style="width:8px; height:8px; border-radius:50%; background:#fff;"></div>
                                     </div>
                                     @if($coffre->id === $familyCoffreId)
@@ -91,7 +91,7 @@
                     <label>Nom <span style="color: var(--danger);">*</span></label>
                     <div style="display: flex; gap: 10px; align-items: center;">
 
-                        <div style="width: 44px; height: 44px; border-radius: 10px; background: var(--bg-elevated); border: 1px solid rgba(79,195,247,0.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                        <div style="width: 44px; height: 44px; border-radius: 10px; background: var(--bg-elevated); border: 1px solid rgb(var(--c-bleu) / 0.3); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
                             <img
                                 x-show="faviconUrl"
                                 :src="faviconUrl"
@@ -147,7 +147,7 @@
                         <div x-show="motDePasse.length > 0" style="margin-top: 8px;" x-transition>
                             <div style="display: flex; gap: 3px; height: 4px; margin-bottom: 5px;">
                                 <template x-for="i in 5" :key="i">
-                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }"></div>
+                                    <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;" :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: 'var(--ligne)', boxShadow: 'none' }"></div>
                                 </template>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.72rem;">
@@ -264,7 +264,7 @@
                     <textarea name="notes" class="input" rows="3" placeholder="Informations complémentaires..." style="resize: vertical; line-height: 1.5;">{{ old('notes') }}</textarea>
                 </div>
 
-                <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-top: 18px; border-top: 1px solid #12202e;">
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--ligne);">
                     <a href="{{ route('dashboard') }}" class="btn-secondary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         Annuler

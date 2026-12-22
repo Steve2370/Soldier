@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="{{ \App\Helpers\Theme::name() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +7,7 @@
     @auth
         <meta name="soldier-user" content="{{ auth()->id() }}">
     @endauth
-    <meta name="theme-color" content="#02050a">
+    <meta name="theme-color" content="{{ \App\Helpers\Theme::background() }}">
     <title>@yield('title', 'Soldier') Password Manager</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
 </head>
@@ -20,9 +20,10 @@
         <span>SOLDIER</span>
     </a>
     <div class="navbar-links">
+        <x-soldier.theme-toggle />
         <a href="{{ route('pricing') }}" class="btn-nav-connexion {{ request()->routeIs('pricing') ? 'is-active' : '' }}">Tarifs</a>
         <a href="{{ route('connexion') }}" class="btn-nav-connexion {{ request()->routeIs('connexion*') ? 'is-active' : '' }}">Connexion</a>
-        <a href="{{ route('inscription') }}" class="btn-nav-inscription">Créer un compte</a>
+        <a href="{{ route('inscription') }}" class="btn-nav-inscription" aria-label="Créer un compte">Créer<span class="s-long">&nbsp;un compte</span></a>
     </div>
 </nav>
 

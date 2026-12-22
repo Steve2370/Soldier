@@ -81,7 +81,7 @@
                                 id="master_password"
                                 class="input" :class="erreurs.master_password && 'input-error'"
                                 placeholder="••••••••" autocomplete="off"
-                                style="padding-right: 48px; border-color: rgba(61,245,192,0.35);"
+                                style="padding-right: 48px; border-color: rgb(var(--c-vert) / 0.35);"
                                 x-model="masterPassword"
                                 @input="calculerEntropie()"
                             >
@@ -96,7 +96,7 @@
                             <input :type="showMaster ? 'text' : 'password'" id="master_password_confirmation" class="input"
                                    :class="erreurs.master_password_confirmation && 'input-error'"
                                    placeholder="••••••••" autocomplete="off" x-model="masterConfirmation"
-                                   style="border-color: rgba(61,245,192,0.35);">
+                                   style="border-color: rgb(var(--c-vert) / 0.35);">
                             <p class="error-msg" x-show="erreurs.master_password_confirmation" x-cloak x-text="erreurs.master_password_confirmation"></p>
                         </div>
 
@@ -104,7 +104,7 @@
                             <div style="display: flex; gap: 4px; height: 5px; margin-bottom: 8px;">
                                 <template x-for="i in 5" :key="i">
                                     <div style="flex: 1; border-radius: 3px; transition: background 0.35s, box-shadow 0.35s;"
-                                         :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: '#16283a', boxShadow: 'none' }">
+                                         :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 10px ' + forceColor } : { background: 'var(--ligne)', boxShadow: 'none' }">
                                     </div>
                                 </template>
                             </div>
@@ -115,9 +115,9 @@
                             <p x-show="conseil" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;" x-text="conseil"></p>
                         </div>
 
-                        <div style="display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: rgba(40,28,8,0.6); border: 1px solid rgba(242,181,68,0.35);">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5c870" stroke-width="2" style="flex-shrink:0; margin-top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                            <p style="font-size: 0.75rem; color: #e9d9b4; margin: 0; line-height: 1.6;">
+                        <div style="display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 9px; background: rgb(var(--c-jaune) / 0.12); border: 1px solid rgb(var(--c-jaune) / 0.35);">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--teinte-jaune)" stroke-width="2" style="flex-shrink:0; margin-top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            <p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.6;">
                                 Le master password ne quitte jamais ce navigateur : vos clés y sont générées et chiffrées avant l'envoi. Si vous le perdez, personne (pas même Soldier) ne peut récupérer vos données.
                             </p>
                         </div>

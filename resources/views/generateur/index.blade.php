@@ -8,13 +8,13 @@
             <div>
                 <h1 style="margin-top: 10px;">Générateur</h1>
                 <p class="s-sub">
-                    Générez des mots de passe cryptographiquement sûrs via <code class="s-mono" style="background: #0e1a27; padding: 2px 8px; border-radius: 5px; font-size: 0.78rem; color: var(--accent-ultra);">crypto.getRandomValues</code>
+                    Générez des mots de passe cryptographiquement sûrs via <code class="s-mono" style="background: var(--bg-elevated); padding: 2px 8px; border-radius: 5px; font-size: 0.78rem; color: var(--accent-ultra);">crypto.getRandomValues</code>
                 </p>
             </div>
         </div>
 
         {{-- Résultat --}}
-        <div class="card s-hud s-scan" style="padding: 28px; margin-bottom: 20px; background: rgba(7,18,28,0.92); border-color: rgba(79,195,247,0.35);">
+        <div class="card s-hud s-scan" style="padding: 28px; margin-bottom: 20px; background: rgb(var(--c-relief) / 0.92); border-color: rgb(var(--c-bleu) / 0.35);">
             <span class="s-scan-line"></span>
             <div style="position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 22px;">
                 <div class="s-mono s-gen-output"
@@ -44,7 +44,7 @@
                 <div style="display: flex; gap: 4px; margin-bottom: 10px;">
                     <template x-for="i in 5" :key="i">
                         <div style="flex: 1; height: 6px; border-radius: 3px; transition: background 0.4s ease, box-shadow 0.4s ease;"
-                             :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 12px ' + forceColor } : { background: '#12202e', boxShadow: 'none' }">
+                             :style="i <= forceSegments ? { background: forceColor, boxShadow: '0 0 12px ' + forceColor } : { background: 'var(--ligne)', boxShadow: 'none' }">
                         </div>
                     </template>
                 </div>
@@ -59,15 +59,15 @@
 
         <div class="s-stagger" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
             <div class="card s-glow" style="padding: 18px; text-align: center;">
-                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgba(79,195,247,.5);" x-text="entropie"></div>
+                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgb(var(--c-bleu) / .5);" x-text="entropie"></div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">bits d'entropie</div>
             </div>
             <div class="card s-glow" style="padding: 18px; text-align: center;">
-                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgba(79,195,247,.5);" x-text="motDePasse.length"></div>
+                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgb(var(--c-bleu) / .5);" x-text="motDePasse.length"></div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">caractères</div>
             </div>
             <div class="card s-glow" style="padding: 18px; text-align: center;">
-                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgba(79,195,247,.5);" x-text="tailleAlphabet"></div>
+                <div style="font-size: 1.6rem; color: var(--accent-ultra); text-shadow: 0 0 16px rgb(var(--c-bleu) / .5);" x-text="tailleAlphabet"></div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">symboles possibles</div>
             </div>
             <div class="card s-glow" style="padding: 18px; text-align: center;">
@@ -78,7 +78,7 @@
 
         <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
             <div style="flex: 999 1 480px; min-width: 0;">
-                <div role="tablist" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(4,10,16,.9); border: 1px solid var(--border); margin-bottom: 16px; width: fit-content; max-width: 100%;">
+                <div role="tablist" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgb(var(--c-champ) / .9); border: 1px solid var(--border); margin-bottom: 16px; width: fit-content; max-width: 100%;">
                     <button
                         role="tab"
                         @click="choisirType('password')"
@@ -176,7 +176,7 @@
                             </div>
                         </div>
 
-                        <div style="background: rgba(79,195,247,0.08); border: 1px solid rgba(79,195,247,0.3); border-radius: 10px; padding: 14px 16px;">
+                        <div style="background: rgb(var(--c-bleu) / 0.08); border: 1px solid rgb(var(--c-bleu) / 0.3); border-radius: 10px; padding: 14px 16px;">
                             <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 0; line-height: 1.6;">
                                 Une passphrase de <strong style="color: var(--accent-ultra); font-weight: 400;" x-text="nbMots + ' mots'"></strong> depuis notre dictionnaire de <span x-text="dictionnaireTaille"></span> mots =
                                 <strong style="color: var(--accent-ultra); font-weight: 400;" x-text="entropie + ' bits'"></strong> d’entropie théorique. Conservez au moins 12 mots pour environ 80 bits.
@@ -195,13 +195,13 @@
                 </h3>
                 <div style="display: flex; flex-direction: column;">
                     @foreach([
-                        ['< 40', 'Très faible', '#ff5a64', 'Craquable en secondes'],
-                        ['40–60', 'Faible', '#ff8a50', 'Craquable en heures'],
-                        ['60–80', 'Moyen', '#f2b544', 'Craquable en années'],
-                        ['80–100', 'Fort', '#4fc3f7', 'Résistant à long terme'],
-                        ['> 100', 'Très fort', '#3df5c0', 'Cryptographiquement sûr'],
+                        ['< 40', 'Très faible', 'var(--danger)', 'Craquable en secondes'],
+                        ['40–60', 'Faible', 'var(--orange)', 'Craquable en heures'],
+                        ['60–80', 'Moyen', 'var(--warning)', 'Craquable en années'],
+                        ['80–100', 'Fort', 'var(--accent-bright)', 'Résistant à long terme'],
+                        ['> 100', 'Très fort', 'var(--neon)', 'Cryptographiquement sûr'],
                     ] as [$bits, $label, $color, $desc])
-                        <div style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #12202e;">
+                        <div style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--ligne);">
                             <span style="width: 9px; height: 9px; border-radius: 50%; background: {{ $color }}; box-shadow: 0 0 8px {{ $color }}; flex-shrink: 0;"></span>
                             <div style="flex: 1; min-width: 0;">
                                 <div style="font-size: 0.78rem; color: {{ $color }};">{{ $label }}</div>
@@ -217,7 +217,7 @@
     </div>
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .s-gen-output { flex: 1 1 380px; min-width: 0; font-size: clamp(1.15rem, 2.3vw, 1.9rem); letter-spacing: .04em; line-height: 1.4; word-break: break-all; color: var(--text-primary); min-height: 2.6rem; text-shadow: 0 0 14px rgba(79,195,247,.25); }
+        .s-gen-output { flex: 1 1 380px; min-width: 0; font-size: clamp(1.15rem, 2.3vw, 1.9rem); letter-spacing: .04em; line-height: 1.4; word-break: break-all; color: var(--text-primary); min-height: 2.6rem; text-shadow: 0 0 14px rgb(var(--c-bleu) / .25); }
         .tab, .tab-active {
             display: inline-flex; align-items: center; gap: 8px;
             min-height: 42px; padding: 0 16px; border-radius: 7px;
@@ -227,23 +227,23 @@
             transition: all 0.25s;
         }
         .tab { background: transparent; color: var(--text-secondary); }
-        .tab:hover { color: #fff; }
-        .tab-active { background: rgba(45,159,212,.25); color: #fff; box-shadow: 0 0 18px rgba(79,195,247,.3), inset 0 0 0 1px rgba(79,195,247,.5); }
+        .tab:hover { color: var(--text-fort); }
+        .tab-active { background: rgb(var(--c-accent) / .25); color: var(--text-fort); box-shadow: 0 0 18px rgb(var(--c-bleu) / .3), inset 0 0 0 1px rgb(var(--c-bleu) / .5); }
 
-        .s-value-pill { min-width: 52px; text-align: center; background: rgba(61,245,192,.08); border: 1px solid rgba(61,245,192,.4); border-radius: 8px; padding: 5px 12px; font-size: 1rem; color: var(--neon); text-shadow: 0 0 10px rgba(61,245,192,.7); }
-        .s-range { position: relative; height: 8px; background: #12202e; border-radius: 4px; cursor: pointer; }
-        .s-range-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--neon)); box-shadow: 0 0 12px rgba(79,195,247,.6); transition: width 0.1s; }
-        .s-range-fill::after { content: ""; position: absolute; right: -9px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(61,245,192,.35), 0 0 16px rgba(61,245,192,.9); }
+        .s-value-pill { min-width: 52px; text-align: center; background: rgb(var(--c-vert) / .08); border: 1px solid rgb(var(--c-vert) / .4); border-radius: 8px; padding: 5px 12px; font-size: 1rem; color: var(--neon); text-shadow: 0 0 10px rgb(var(--c-vert) / .7); }
+        .s-range { position: relative; height: 8px; background: var(--ligne); border-radius: 4px; cursor: pointer; }
+        .s-range-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--neon)); box-shadow: 0 0 12px rgb(var(--c-bleu) / .6); transition: width 0.1s; }
+        .s-range-fill::after { content: ""; position: absolute; right: -9px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(var(--c-vert) / .35), 0 0 16px rgb(var(--c-vert) / .9); }
         .s-range-input { position: absolute; inset: -10px 0; opacity: 0; cursor: pointer; width: 100%; }
         .s-range-input:focus-visible + * , .s-range:focus-within { outline: 2px solid var(--accent-bright); outline-offset: 6px; border-radius: 4px; }
 
-        .s-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 0 14px; border-radius: 10px; border: 1px solid #1a2b3c; background: rgba(4,10,16,.7); cursor: pointer; margin: 0; transition: all .25s; }
+        .s-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: rgb(var(--c-champ) / .7); cursor: pointer; margin: 0; transition: all .25s; }
         .s-opt:hover { border-color: var(--accent); }
         .s-opt:focus-within { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
-        .s-opt-on { border-color: rgba(61,245,192,.5); box-shadow: 0 0 18px rgba(61,245,192,.12); }
-        .s-switch { position: relative; width: 40px; height: 22px; border-radius: 999px; background: #16283a; transition: background .25s; flex-shrink: 0; }
-        .s-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #6e8aa3; transition: all .25s cubic-bezier(.4,1.6,.6,1); }
-        .s-opt-on .s-switch { background: rgba(61,245,192,.35); }
+        .s-opt-on { border-color: rgb(var(--c-vert) / .5); box-shadow: 0 0 18px rgb(var(--c-vert) / .12); }
+        .s-switch { position: relative; width: 40px; height: 22px; border-radius: 999px; background: var(--ligne); transition: background .25s; flex-shrink: 0; }
+        .s-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-faint); transition: all .25s cubic-bezier(.4,1.6,.6,1); }
+        .s-opt-on .s-switch { background: rgb(var(--c-vert) / .35); }
         .s-opt-on .s-switch::after { left: 21px; background: var(--neon); box-shadow: 0 0 10px var(--neon); }
 
         .sep-btn, .sep-btn-active {
@@ -252,9 +252,9 @@
             border: 1px solid; transition: all 0.2s;
             font-family: var(--font-mono);
         }
-        .sep-btn { background: rgba(4,10,16,.7); color: var(--text-secondary); border-color: #22364a; }
-        .sep-btn:hover { border-color: var(--accent-bright); color: #fff; }
-        .sep-btn-active { background: rgba(45,159,212,.2); color: #fff; border-color: var(--accent-bright); box-shadow: 0 0 14px rgba(79,195,247,.3); }
+        .sep-btn { background: rgb(var(--c-champ) / .7); color: var(--text-secondary); border-color: var(--trait); }
+        .sep-btn:hover { border-color: var(--accent-bright); color: var(--text-fort); }
+        .sep-btn-active { background: rgb(var(--c-accent) / .2); color: var(--text-fort); border-color: var(--accent-bright); box-shadow: 0 0 14px rgb(var(--c-bleu) / .3); }
 
         .spin { animation: spin 0.5s ease; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

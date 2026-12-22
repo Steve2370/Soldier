@@ -29,7 +29,7 @@ export function generateur() {
         tailleAlphabet: 0 as number,
         forceSegments: 0 as number,
         forceLabel: '' as string,
-        forceColor: '#16283a' as string,
+        forceColor: 'var(--ligne)' as string,
 
         options: {
             majuscules: true,
@@ -108,12 +108,12 @@ export function generateur() {
                 this.entropie = this.tailleAlphabet > 0 ? Math.round(this.motDePasse.length * Math.log2(this.tailleAlphabet)) : 0
             }
 
-            if (this.entropie === 0) { this.forceSegments = 0; this.forceLabel = ''; this.forceColor = '#16283a' }
-            else if (this.entropie < 40) { this.forceSegments = 1; this.forceLabel = 'Très faible'; this.forceColor = '#ff5a64' }
-            else if (this.entropie < 60) { this.forceSegments = 2; this.forceLabel = 'Faible'; this.forceColor = '#ff8a50' }
-            else if (this.entropie < 80) { this.forceSegments = 3; this.forceLabel = 'Moyen'; this.forceColor = '#f2b544' }
-            else if (this.entropie < 100) { this.forceSegments = 4; this.forceLabel = 'Fort'; this.forceColor = '#4fc3f7' }
-            else { this.forceSegments = 5; this.forceLabel = 'Très fort';   this.forceColor = '#3df5c0' }
+            if (this.entropie === 0) { this.forceSegments = 0; this.forceLabel = ''; this.forceColor = 'var(--ligne)' }
+            else if (this.entropie < 40) { this.forceSegments = 1; this.forceLabel = 'Très faible'; this.forceColor = 'var(--danger)' }
+            else if (this.entropie < 60) { this.forceSegments = 2; this.forceLabel = 'Faible'; this.forceColor = 'var(--orange)' }
+            else if (this.entropie < 80) { this.forceSegments = 3; this.forceLabel = 'Moyen'; this.forceColor = 'var(--warning)' }
+            else if (this.entropie < 100) { this.forceSegments = 4; this.forceLabel = 'Fort'; this.forceColor = 'var(--accent-bright)' }
+            else { this.forceSegments = 5; this.forceLabel = 'Très fort';   this.forceColor = 'var(--neon)' }
         },
 
         async copierMdp(): Promise<void> {

@@ -14,6 +14,7 @@ import { inscriptionForm } from './pages/inscription'
 import { deverrouiller } from './pages/deverrouiller'
 import { initControls } from './ui/controls'
 import { initEffects } from './ui/effects'
+import { initTheme } from './ui/theme'
 import { initAutoLock } from './vault/lock'
 import { showFlashedToast, showServerToast } from './vault/flash'
 
@@ -56,6 +57,7 @@ window.addEventListener('toast', (e: Event) => {
 
 Alpine.start()
 
+initTheme()
 initControls()
 initEffects()
 initAutoLock()

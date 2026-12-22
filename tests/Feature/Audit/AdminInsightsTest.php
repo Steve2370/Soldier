@@ -358,12 +358,14 @@ class AdminInsightsTest extends AuditTestCase
         self::assertStringEndsWith('.xlsx', (new SpreadsheetExport('7j', false))->filename());
     }
 
-    public function test_theme_clair_garde_dans_un_cookie_et_limite_a_l_administration(): void
+    public function test_theme_clair_garde_dans_un_cookie_sur_tout_le_site(): void
     {
         $this->actingAsAdmin();
         $this->get('/admin')->assertSee('data-theme="sombre"', false);
         $this->withUnencryptedCookie('soldier-theme', 'clair')->get('/admin')->assertSee('data-theme="clair"', false);
         $this->withUnencryptedCookie('soldier-theme', '"><script>')->get('/admin')->assertSee('data-theme="sombre"', false);
-        $this->withUnencryptedCookie('soldier-theme', 'clair')->get('/settings')->assertSee('data-theme="sombre"', false);
+        foreach (['/settings', '/pricing', '/privacy', '/page-absente'] as $page) {
+            $this->withUnencryptedCookie('soldier-theme', 'clair')->get($page)->assertSee('data-theme="clair"', false)->assertSee('content="#f3f7fa"', false);
+        }
     }
 }

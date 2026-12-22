@@ -6,14 +6,14 @@ export function confirmDanger(titre: string, detail: string, action = 'Supprimer
         modal.id = 'modal-confirmation'
         modal.setAttribute('role', 'dialog')
         modal.setAttribute('aria-modal', 'true')
-        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,5,10,0.82);backdrop-filter:blur(6px);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:Audiowide,sans-serif;opacity:0;transition:opacity .2s ease'
+        modal.style.cssText = 'position:fixed;inset:0;background:rgb(var(--c-base) / 0.82);backdrop-filter:blur(6px);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:Audiowide,sans-serif;opacity:0;transition:opacity .2s ease'
         modal.innerHTML = `
-            <div style="background:rgba(6,14,22,0.97);border:1px solid rgba(255,90,100,0.45);border-radius:16px;box-shadow:0 0 50px rgba(255,90,100,0.18),0 24px 60px rgba(0,0,0,0.6);padding:28px;max-width:400px;width:calc(100% - 40px);">
-                <div class="m-titre" style="color:#eef3f8;font-size:1rem;margin-bottom:10px;"></div>
-                <p class="m-detail" style="font-size:0.875rem;color:#c3cedb;margin-bottom:24px;line-height:1.65;"></p>
+            <div style="background:rgb(var(--c-carte) / 0.97);border:1px solid rgb(var(--c-rouge) / 0.45);border-radius:16px;box-shadow:0 0 50px rgb(var(--c-rouge) / 0.18),0 24px 60px var(--ombre);padding:28px;max-width:400px;width:calc(100% - 40px);">
+                <div class="m-titre" style="color:var(--text-primary);font-size:1rem;margin-bottom:10px;"></div>
+                <p class="m-detail" style="font-size:0.875rem;color:var(--text-secondary);margin-bottom:24px;line-height:1.65;"></p>
                 <div style="display:flex;gap:10px;justify-content:flex-end;">
-                    <button class="m-annuler" style="background:rgba(79,195,247,0.06);color:#c3cedb;border:1px solid #2a4258;border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;">Annuler</button>
-                    <button class="m-ok" style="background:rgba(255,90,100,0.12);color:#ff5a64;border:1px solid rgba(255,90,100,0.35);border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;"></button>
+                    <button class="m-annuler" style="background:rgb(var(--c-bleu) / 0.06);color:var(--text-secondary);border:1px solid var(--border-bright);border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;">Annuler</button>
+                    <button class="m-ok" style="background:rgb(var(--c-rouge) / 0.12);color:var(--danger);border:1px solid rgb(var(--c-rouge) / 0.35);border-radius:9px;padding:10px 20px;font-size:0.85rem;cursor:pointer;font-family:Audiowide,sans-serif;"></button>
                 </div>
             </div>`
         ;(modal.querySelector('.m-titre') as HTMLElement).textContent = titre
@@ -41,7 +41,7 @@ export function askMasterPassword(titre: string, detail: string): Promise<string
         modal.setAttribute('role', 'dialog')
         modal.setAttribute('aria-modal', 'true')
         modal.setAttribute('aria-labelledby', 'modal-master-titre')
-        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,5,10,0.82);backdrop-filter:blur(6px);z-index:999998;display:flex;align-items:center;justify-content:center'
+        modal.style.cssText = 'position:fixed;inset:0;background:rgb(var(--c-base) / 0.82);backdrop-filter:blur(6px);z-index:999998;display:flex;align-items:center;justify-content:center'
         modal.innerHTML = `
             <form class="card" style="padding:28px;max-width:420px;width:calc(100% - 40px);">
                 <div id="modal-master-titre" style="color:var(--text-primary);font-size:1rem;margin-bottom:10px;"></div>

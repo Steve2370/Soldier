@@ -32,7 +32,7 @@
             <div class="card s-hud" style="padding: 22px 24px; margin-bottom: 32px; text-align: left;">
                 <p class="s-tag" style="color: var(--text-muted); margin-bottom: 8px;">{{ $active ? 'Inclus dans votre forfait' : 'Inclus après confirmation' }}</p>
                 @foreach(['Jusqu\'à 6 membres', 'Coffres familiaux partagés', 'Tableau de bord familial', 'Support prioritaire'] as $feature)
-                    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(79,195,247,0.06);">
+                    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgb(var(--c-bleu) / 0.06);">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ $active ? 'var(--neon)' : 'var(--text-muted)' }}" stroke-width="2.5" style="flex-shrink: 0;"><polyline points="20 6 9 17 4 12"/></svg>
                         <span style="font-size: 0.875rem; color: var(--text-secondary);">{{ $feature }}</span>
                     </div>
@@ -47,12 +47,12 @@
     </div>
 
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
-        .succes-seal { position: relative; width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(4,10,16,.9); }
-        .succes-seal.is-active { border: 1px solid rgba(61,245,192,.55); box-shadow: 0 0 40px rgba(61,245,192,.3); }
-        .succes-seal.is-pending { border: 1px solid rgba(242,181,68,.55); box-shadow: 0 0 40px rgba(242,181,68,.2); }
+        .succes-seal { position: relative; width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--c-champ) / .9); }
+        .succes-seal.is-active { border: 1px solid rgb(var(--c-vert) / .55); box-shadow: 0 0 40px rgb(var(--c-vert) / .3); }
+        .succes-seal.is-pending { border: 1px solid rgb(var(--c-jaune) / .55); box-shadow: 0 0 40px rgb(var(--c-jaune) / .2); }
         .succes-ring { position: absolute; inset: -1px; border-radius: 50%; border: 1px solid currentColor; animation: s-ripple 2.6s ease-out infinite; }
         .succes-ring-2 { animation-delay: 1.3s; }
-        .succes-seal.is-active .succes-ring { color: rgba(61,245,192,.55); }
-        .succes-seal.is-pending .succes-ring { color: rgba(242,181,68,.5); }
+        .succes-seal.is-active .succes-ring { color: rgb(var(--c-vert) / .55); }
+        .succes-seal.is-pending .succes-ring { color: rgb(var(--c-jaune) / .5); }
     </style>
 @endsection
