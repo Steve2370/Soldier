@@ -176,7 +176,7 @@
 
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .w-hero { position: relative; min-height: calc(100vh - 66px); display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 56px 16px 96px; }
         .w-hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .35; z-index: 0; }
         .w-hero-shade { position: absolute; inset: 0; z-index: 0; background: radial-gradient(ellipse at 50% 45%, rgba(2,5,10,.2), rgba(2,5,10,.85) 70%, #02050a); }
@@ -226,18 +226,4 @@
         }
         @media (prefers-reduced-motion: reduce) { .w-scroll { animation: none; } }
     </style>
-
-    @push('scripts')
-        <script>
-            document.querySelectorAll('.feature-video-wrap video').forEach(video => {
-                video.addEventListener('error', function() {
-                    const fallback = this.parentElement.querySelector('.video-fallback');
-                    if (fallback) {
-                        this.style.display = 'none';
-                        fallback.style.display = 'flex';
-                    }
-                }, true);
-            });
-        </script>
-    @endpush
 @endsection

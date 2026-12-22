@@ -29,6 +29,18 @@
             @endforeach
         </div>
 
+        @if($codesRecuperation !== [])
+            <div class="card s-hud" role="alert" style="margin-bottom: 14px; border-color: rgba(242,181,68,0.5);">
+                <h2 style="font-size: 0.95rem; color: var(--text-primary); margin-bottom: 6px;">Vos codes de récupération</h2>
+                <p style="font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px;">
+                    Chaque code remplace une fois votre application si vous perdez votre téléphone. Notez-les maintenant, hors de cet appareil : ils ne seront plus jamais affichés.
+                </p>
+                <ul class="s-mono" data-recovery-codes style="list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; color: var(--accent-bright);">
+                    @foreach($codesRecuperation as $code)<li>{{ $code }}</li>@endforeach
+                </ul>
+            </div>
+        @endif
+
         <div x-show="onglet === 'securite'" x-transition>
 
             <div class="card s-hud s-scan settings-shield" style="margin-bottom: 14px;">
@@ -83,7 +95,7 @@
                                 @endif
                             </div>
                             <p style="font-size: 0.8125rem; color: var(--text-muted); margin: 0; line-height: 1.5;">
-                                Reçois un code à 6 chiffres par email à chaque connexion. Activé par défaut.
+                                Reçois un code à 6 chiffres par email à chaque connexion.
                             </p>
                         </div>
                     </div>
@@ -227,7 +239,7 @@
                             </p>
                         </div>
                     </div>
-                    <button onclick="inscrirePasskey()" class="btn-primary" style="padding: 8px 16px; font-size: 0.8125rem; flex-shrink: 0;">
+                    <button type="button" data-passkey-register class="btn-primary" style="padding: 8px 16px; font-size: 0.8125rem; flex-shrink: 0;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         Ajouter
                     </button>
@@ -357,7 +369,7 @@
                                 @csrf
                                 <label style="cursor: pointer; margin: 0;">
                                     <input type="file" name="avatar" accept="image/*" style="display: none;"
-                                           @change="previewFile($event); $el.closest('form').submit()">
+                                           @change="envoyer($event)">
                                     <span class="btn-secondary" style="font-size: 0.8375rem; padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer;">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                                 Choisir une photo
@@ -563,7 +575,7 @@
         </div>
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .settings-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 14px; background: rgba(4,10,16,.85); }
         .onglet, .onglet-active {
             min-height: 40px; padding: 8px 20px;

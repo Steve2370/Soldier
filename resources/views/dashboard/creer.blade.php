@@ -2,7 +2,7 @@
 @section('title', 'Nouveau service')
 
 @section('content')
-    <div style="max-width: 1100px;" x-data="creerService(@js(['type' => request('type', 'login')]))">
+    <div style="max-width: 1100px;" x-data="creerService" data-props="{{ json_encode(['type' => (string) request('type', 'login')]) }}">
 
         <a href="{{ route('dashboard') }}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; color: var(--text-muted); text-decoration: none; margin-bottom: 14px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -136,7 +136,7 @@
                         <div style="position: relative;">
                             <input type="password" id="mdp_visuel" name="mot_de_passe" class="input @error('mot_de_passe') input-error @enderror"
                                    x-model="motDePasse"
-                                   @input="motDePasse = $event.target.value; calculerForce()"
+                                   @input="saisirMdp($event.target.value)"
                                    placeholder="••••••••" autocomplete="off" style="padding-right: 44px;">
 
                             <button type="button" @click="toggleMdp()" class="eye-btn">

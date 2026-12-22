@@ -241,7 +241,7 @@ class RegressionFixesTest extends LegacySchemaAuditTestCase
         [$vault, , $kek] = $this->vault($owner);
         $group = FamilyGroup::create(['owner_id' => $owner->id, 'nom' => 'Test', 'coffre_id' => $vault->id]);
         try {
-            app(FamilyMembershipService::class)->add($group, $this->user(), 'wrapped-family-key');
+            app(FamilyMembershipService::class)->invite($group, $this->user(), 'wrapped-family-key');
             self::fail('Missing recipient keys should reject the join.');
         } catch (ValidationException) {
             $this->assertDatabaseCount('family_members', 0);

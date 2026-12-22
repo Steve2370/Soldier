@@ -93,11 +93,11 @@ test('generator: digit entropy accounts for excluded ambiguous digits', async ()
     assert.equal(entropy, 60); // 20 independent draws from digits 2..9 = 20 * log2(8).
 });
 
-test('create form: favicons are off by default, then use only the local proxy and the URL host', async () => {
+test('create form: favicons can be turned off, and use only the local proxy and the URL host', async () => {
     await component('creer', 'creerService');
     assert.equal(await page.evaluate(() => {
-        localStorage.clear(); audit.url = 'https://example.com/account'; audit.mettreAJourFavicon(); return audit.faviconUrl;
-    }), '', 'Les domaines ne doivent pas quitter le navigateur sans l’accord de l’utilisateur');
+        localStorage.setItem('soldier.favicons', '0'); audit.url = 'https://example.com/account'; audit.mettreAJourFavicon(); return audit.faviconUrl;
+    }), '', 'Désactivées, les icônes n’envoient aucun domaine');
     assert.equal(await page.evaluate(async () => {
         (await import('/resources/js/vault/favicon.ts')).setFaviconsEnabled(true);
         audit.url = 'https://example.com/account'; audit.mettreAJourFavicon(); return audit.faviconUrl;
@@ -223,8 +223,13 @@ test('settings: TOTP QR is drawn locally without contacting an external service'
     assert.equal(await page.evaluate(async () => {
         const canvas = document.createElement('canvas'); document.body.appendChild(canvas);
         audit.$refs = { totpQrCanvas: canvas }; audit.$nextTick = async () => {};
-        window.fetch = async () => new Response(JSON.stringify({ secret: 'TESTSECRET', otpauth_url: 'otpauth://totp/Audit?secret=JBSWY3DPEHPK3PXP' }));
-        await audit.configurerTotp('/settings/totp/configurer');
+        window.fetch = async url => new Response(JSON.stringify(url === '/coffre/kdf'
+            ? { kdf_salt: '00112233445566778899aabbccddeeff', kdf_params: { algorithme: 'argon2id', version: '1.3', memoire: 67_108_864, iterations: 2, longueur: 32 } }
+            : { secret: 'TESTSECRET', otpauth_url: 'otpauth://totp/Audit?secret=JBSWY3DPEHPK3PXP' }));
+        const done = audit.configurerTotp('/settings/totp/configurer');
+        document.querySelector('#modal-master-champ').value = 'synthetic-master-only';
+        document.querySelector('#modal-master form').requestSubmit();
+        await done;
         return audit.totpSecret === 'TESTSECRET' && canvas.width === 150;
     }), true);
 });

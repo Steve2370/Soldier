@@ -14,6 +14,7 @@ use App\Services\Auth\ExtensionHandoffService;
 use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\MfaService;
+use App\Services\Auth\UnverifiedAccountRelease;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
@@ -45,6 +46,7 @@ class AuthController extends Controller
         private readonly AccountEmailResolver $emails,
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly VaultSession $vault,
+        private readonly UnverifiedAccountRelease $squattedAccounts,
         private readonly KnownDeviceService $devices,
     ) {}
 
@@ -76,7 +78,7 @@ class AuthController extends Controller
         $this->devices->remember($user);
 
         $notificationEnvoyee = $this->registrationNotifications->envoyer($user);
-        ActivityLogService::log('inscription', 'Nouveau compte créé — '.$user->email, $user->id);
+        ActivityLogService::log('inscription', 'Nouveau compte créé', $user->id);
 
         session()->flash('toast', [
             'type' => $notificationEnvoyee ? 'info' : 'warning',
@@ -127,8 +129,9 @@ class AuthController extends Controller
         }
 
         $candidate = $this->emails->find($email);
-        $valid = $candidate && Auth::validate(['email' => $candidate->email, 'password' => $request->password]);
-        if (! $valid) {
+        if (! $this->emails->passwordMatches($candidate, (string) $request->password)) {
+            ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé', $candidate?->id);
+
             return back()->withErrors(['password' => 'Mot de passe du compte incorrect.']);
         }
 
@@ -190,6 +193,8 @@ class AuthController extends Controller
 
         $user = User::findOrFail($userId);
         if (! $this->mfaService->verifierCode($user, (string) $request->input('code'), SessionHelper::typeMfaPending())) {
+            ActivityLogService::log('mfa_echec', 'Second facteur refusé', $user->id);
+
             return back()->withErrors(['code' => 'Code incorrect ou expiré.']);
         }
 
@@ -275,6 +280,12 @@ class AuthController extends Controller
             || ($provider === 'google' && ($oauthRaw['email_verified'] ?? null) !== true)
             || ($provider === 'github' && isset($oauthRaw['verified']) && $oauthRaw['verified'] !== true)) {
             return redirect()->route('connexion')->withErrors(['email' => 'L’adresse email du fournisseur OAuth n’est pas vérifiée.']);
+        }
+
+        // Le fournisseur prouve que l'adresse appartient à cette personne : un compte vide, créé
+        // par quelqu'un d'autre et jamais vérifié, ne doit pas lui barrer la route.
+        if (! $user) {
+            $this->squattedAccounts->releaseForProvenOwner($oauthEmail);
         }
 
         if (! $user && User::withTrashed()->whereRaw('LOWER(email) = ?', [mb_strtolower($oauthEmail)])->exists()) {

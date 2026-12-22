@@ -3,7 +3,7 @@
 @section('title', 'Politique de confidentialité Soldier')
 
 @section('content')
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .privacy-doc {
         --cyan: var(--accent-bright);
         --teal: var(--neon);

@@ -44,7 +44,7 @@
                         autocomplete="one-time-code"
                         autofocus
                         style="text-align: center; font-size: 1.6rem; letter-spacing: 0.3em; padding: 16px; color: var(--neon); text-shadow: 0 0 10px rgba(61,245,192,.6);"
-                        oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0,14)"
+                        data-format-code
                     >
                     <p style="font-size: .75rem; color: var(--text-muted); text-align: center; margin-top: 10px;">Vous pouvez aussi utiliser un code de récupération.</p>
                     @error('code')

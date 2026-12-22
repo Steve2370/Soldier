@@ -116,11 +116,3 @@ export function showToast(
     closeBtn?.addEventListener('click', dismiss)
     setTimeout(dismiss, duration)
 }
-
-declare global {
-    interface Window {
-        showToast: typeof showToast
-    }
-}
-
-window.showToast = showToast

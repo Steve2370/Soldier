@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('content')
-    <div x-data="famille(@js(['coffreId' => $familyVaultId, 'proprietaire' => (bool) $group]))" style="max-width:980px;">
+    <div x-data="famille" data-props="{{ json_encode(['coffreId' => $familyVaultId, 'proprietaire' => (bool) $group]) }}" style="max-width:980px;">
 
         <div class="s-page-head">
             <div>
@@ -11,6 +11,25 @@
                 <span class="s-chip s-chip-ok"><span class="s-dot" aria-hidden="true"></span>Plan Famille actif</span>
             @endif
         </div>
+
+        @foreach($invitations as $invitation)
+            <div class="card" style="border-color: rgba(79,195,247,0.4); margin-bottom: 16px; padding: 18px 20px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between;">
+                <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; margin:0; flex:1 1 280px;">
+                    <strong style="color: var(--text-primary);">{{ $invitation->group->owner->name }}</strong> ({{ $invitation->group->owner->email }}) vous invite dans son groupe Famille.
+                    N'acceptez que si vous connaissez cette personne : elle pourra partager des mots de passe avec vous.
+                </p>
+                <div style="display:flex; gap:8px;">
+                    <form method="POST" action="{{ route('famille.invitations.accepter', $invitation) }}">
+                        @csrf
+                        <button type="submit" class="btn-primary" style="min-height:38px;">Accepter</button>
+                    </form>
+                    <form method="POST" action="{{ route('famille.invitations.refuser', $invitation) }}">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="btn-secondary" style="min-height:38px;">Refuser</button>
+                    </form>
+                </div>
+            </div>
+        @endforeach
 
         <div role="tablist" style="display:flex; flex-wrap:wrap; gap:6px; padding:5px; border-radius:10px; background:rgba(4,10,16,.9); border:1px solid var(--border); margin-bottom:24px; width:fit-content; max-width:100%;">
             <button @click="onglet='groupe'"
@@ -89,7 +108,7 @@
                                     </div>
                                     <div style="font-size:0.72rem; color:var(--text-muted);">{{ $member->user->email }}</div>
                                 </div>
-                                <span style="font-size:0.72rem; color:var(--text-muted);">{{ $member->joined_at?->diffForHumans() }}</span>
+                                <span style="font-size:0.72rem; color:var(--text-muted);">{{ in_array($member->id, $enAttente, true) ? 'En attente de réponse' : $member->joined_at?->diffForHumans() }}</span>
                                 @if($group && $member->role !== 'owner')
                                     <form method="POST" action="{{ route('famille.retirer', $member) }}">
                                         @csrf @method('DELETE')
@@ -131,11 +150,11 @@
                     <template x-for="item in elements" :key="item.id">
                         <div style="background:rgba(4,10,16,.85); border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:8px; display:flex; align-items:center; gap:12px;">
                             <div style="width:36px; height:36px; background:rgba(79,195,247,0.1); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                <span style="font-size:0.8rem; color:var(--accent-ultra);" x-text="(item.content?.label ?? '?').charAt(0).toUpperCase()"></span>
+                                <span style="font-size:0.8rem; color:var(--accent-ultra);" x-text="initiale(item)"></span>
                             </div>
                             <div style="flex:1; min-width:0;">
-                                <div style="font-size:0.875rem; color:var(--text-primary);" x-text="item.content?.label ?? '⚠ illisible'"></div>
-                                <div style="font-size:0.72rem; color:var(--text-muted);" x-text="item.type + (item.content?.url ? ' · ' + item.content.url : '')"></div>
+                                <div style="font-size:0.875rem; color:var(--text-primary);" x-text="libelle(item)"></div>
+                                <div style="font-size:0.72rem; color:var(--text-muted);" x-text="sousTitre(item)"></div>
                             </div>
                             <div style="display:flex; gap:6px;">
                                 <a :href="'/services/' + item.id" class="btn-secondary" style="min-height:36px; padding:0 14px; font-size:0.72rem;">Voir →</a>
@@ -214,7 +233,7 @@
                                         @endif
                                     </div>
                                     <div style="flex:1;">
-                                        <div style="font-size:0.85rem; color:var(--text-primary);">{{ $member->user->name }}</div>
+                                        <div style="font-size:0.85rem; color:var(--text-primary);">{{ $member->user->name }}@if(in_array($member->id, $enAttente, true)) <span class="badge badge-warning">En attente</span>@endif</div>
                                         <div style="font-size:0.7rem; color:var(--text-muted);">{{ $member->user->email }}</div>
                                     </div>
                                     @if($member->role !== 'owner')

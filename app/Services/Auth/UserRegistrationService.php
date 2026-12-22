@@ -14,12 +14,13 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class UserRegistrationService
 {
-    public function __construct(private AccountKeys $accounts) {}
+    public function __construct(private AccountKeys $accounts, private UnverifiedAccountRelease $squatted) {}
 
     /** @param array $donnees validées par InscriptionRequest */
     public function inscrire(array $donnees): User
     {
         return DB::transaction(function () use ($donnees): User {
+            $this->squatted->release($donnees['email']);
             $user = User::create([
                 'name' => $donnees['name'],
                 'email' => $donnees['email'],

@@ -8,7 +8,7 @@
 import { createAccount, deriveMasterSecrets, openAccount, WrongMasterPasswordError, type AccountKeyMaterial } from '../zk/account'
 import { HttpError, post } from '../vault/http'
 import { forgetKeys, saveKeys } from '../vault/session'
-import { MIN_MASTER_LENGTH, strength } from './strength'
+import { strength, weakMaster } from './strength'
 
 interface KdfResponse {
     nouveau: boolean
@@ -51,7 +51,11 @@ export function deverrouiller(options: { nouveau: boolean; retour: string | null
         },
 
         calculerEntropie(): void {
-            Object.assign(this, strength(this.password))
+            if (this.nouveau) Object.assign(this, strength(this.password))
+        },
+
+        focusCode(el: HTMLElement): void {
+            if (this.codeRequis && !this.busy) requestAnimationFrame(() => el.focus())
         },
 
         async soumettre(): Promise<void> {
@@ -62,8 +66,9 @@ export function deverrouiller(options: { nouveau: boolean; retour: string | null
                 return
             }
             if (this.nouveau) {
-                if (this.password.length < MIN_MASTER_LENGTH) {
-                    this.erreur = `Le master password doit contenir au moins ${MIN_MASTER_LENGTH} caractères.`
+                const faiblesse = weakMaster(this.password)
+                if (faiblesse) {
+                    this.erreur = faiblesse
                     return
                 }
                 if (this.password !== this.confirmation) {

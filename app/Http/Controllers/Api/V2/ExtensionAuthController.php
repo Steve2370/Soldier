@@ -10,7 +10,6 @@ use App\Services\Auth\MfaService;
 use App\Services\Auth\VaultAccessTokens;
 use App\Services\Crypto\MasterAuthToken;
 use App\Services\Logs\ActivityLogService;
-use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,7 +23,6 @@ final class ExtensionAuthController extends Controller
 {
     public function __construct(
         private readonly AccountEmailResolver $emails,
-        private readonly Hasher $hasher,
         private readonly MfaService $mfa,
         private readonly VaultAccessTokens $tokens,
         private readonly MasterAuthToken $authTokens,
@@ -39,10 +37,11 @@ final class ExtensionAuthController extends Controller
         ]);
 
         $user = $this->emails->find((string) $request->input('email'));
-        // Comparaison toujours effectuée : la durée ne révèle pas si le compte existe.
-        $passwordOk = $this->hasher->check((string) $request->input('password'), $user?->password ?? $this->hasher->make('soldier-absent'));
+        $passwordOk = $this->emails->passwordMatches($user, (string) $request->input('password'));
         // Les comptes Google ou GitHub ont un mot de passe aléatoire : ils passent par OAuth.
         if (! $user || ! $passwordOk || $user->oauth_provider) {
+            ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé (extension)', $user?->id);
+
             return response()->json(['error' => 'Identifiants incorrects.'], 401);
         }
 
@@ -75,6 +74,8 @@ final class ExtensionAuthController extends Controller
         $type = $this->tokens->mfaType($user);
 
         if ($type === null || ! $this->mfa->verifierCode($user, (string) $request->input('code'), $type)) {
+            ActivityLogService::log('mfa_echec', 'Second facteur refusé (extension)', $user->id);
+
             return response()->json(['error' => 'Code incorrect ou expiré.'], 422);
         }
 
@@ -100,6 +101,8 @@ final class ExtensionAuthController extends Controller
             ], 409);
         }
         if (! $this->authTokens->verify($keys, (string) $request->input('auth_token'))) {
+            ActivityLogService::log('coffre_deverrouillage_echec', 'Master password incorrect (extension)', $user->id);
+
             return response()->json(['error' => 'master_password_incorrect', 'message' => 'Master password incorrect.'], 401);
         }
 

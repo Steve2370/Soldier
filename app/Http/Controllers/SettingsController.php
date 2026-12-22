@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SessionHelper;
 use App\Http\Requests\Settings\ChangerMotDePasseRequest;
-use App\Http\Requests\Vault\ClientCryptoRules;
+use App\Mail\AlerteSecuriteMail;
 use App\Mail\MotDePasseChangeMail;
 use App\Mail\TotpActiveMail;
 use App\Mail\TotpDesactiveMail;
+use App\Rules\MotDePasseCompte;
 use App\Services\Account\DeleteOwnAccountService;
+use App\Services\Auth\AccessRevocation;
 use App\Services\Auth\KnownDeviceService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\TotpSecretStore;
@@ -15,6 +18,7 @@ use App\Services\Crypto\MasterAuthToken;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use App\Services\Vault\AccountKeys;
+use App\Services\Vault\MasterPasswordProof;
 use App\Services\Vault\VaultSession;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +40,8 @@ class SettingsController extends Controller
         private readonly TotpSecretStore $totpSecrets,
         private readonly Google2FA $totp,
         private readonly MailDeliveryInterface $mailDelivery,
+        private readonly MasterPasswordProof $proof,
+        private readonly AccessRevocation $access,
         private readonly KnownDeviceService $devices,
     ) {}
 
@@ -46,7 +52,11 @@ class SettingsController extends Controller
         $mfaTotp = $user->mfa()->where('type', 'totp')->first();
         $passkeys = auth()->user()->passkeys()->latest()->get();
 
-        return view('settings.index', compact('user', 'mfaEmail', 'mfaTotp', 'passkeys'));
+        return view('settings.index', [
+            ...compact('user', 'mfaEmail', 'mfaTotp', 'passkeys'),
+            // Affichés une seule fois : le serveur n'en garde ensuite que les hachages.
+            'codesRecuperation' => session()->pull('codes_recuperation_afficher', []),
+        ]);
     }
 
     /**
@@ -81,12 +91,13 @@ class SettingsController extends Controller
     public function desactiverMfaEmail(Request $request): RedirectResponse
     {
         $user = auth()->user();
-        if (! $this->prouverMasterPassword($request)) {
+        if (! $this->proof->check($request)) {
             return back()->withErrors(['master_password' => 'Le master mot de passe est incorrect.'])
                 ->with('tab', 'securite');
         }
 
         $user->mfa()->where('type', 'email')->update(['actif' => false]);
+        ActivityLogService::log('mfa_email_desactive', 'MFA par courriel désactivé', $user->id);
         $this->mailDelivery->send($user->email, new TotpDesactiveMail($user));
 
         return redirect()->route('settings')
@@ -100,9 +111,13 @@ class SettingsController extends Controller
     /**
      * @throws RandomException
      */
-    public function configurerTotp(): JsonResponse
+    public function configurerTotp(Request $request): JsonResponse
     {
-        $user = auth()->user();
+        // Même preuve que pour désactiver : sinon une session ouverte suffirait à poser son propre second facteur.
+        if (! $this->proof->check($request)) {
+            return response()->json(['error' => 'master_password_incorrect', 'message' => 'Master password incorrect.'], 422);
+        }
+        $user = $request->user();
         $donnees = $this->mfaService->genererSecretTotp($user);
         session(['totp_secret_pending' => $donnees['secret']]);
 
@@ -111,7 +126,7 @@ class SettingsController extends Controller
         return response()->json([
             'secret' => $donnees['secret'],
             'otpauth_url' => $donnees['otpauth_url'],
-        ]);
+        ])->withHeaders(['Cache-Control' => 'no-store']);
     }
 
     /**
@@ -153,6 +168,8 @@ class SettingsController extends Controller
         session()->forget('totp_secret_pending');
         $codes = $this->mfaService->genererCodesRecuperation($user);
         session(['codes_recuperation_afficher' => $codes]);
+        SessionHelper::marquerMfaVerifie();
+        ActivityLogService::log('mfa_totp_active', 'Application d’authentification activée', $user->id);
 
         return redirect()->route('settings')
             ->with('toast', [
@@ -171,9 +188,13 @@ class SettingsController extends Controller
         }
 
         $this->accounts->replace($user, $request->validated('cles'), $request->validated('coffres'), (string) $request->validated('nouveau_auth_token'));
-        // Les sessions de l'extension détiennent l'ancienne KEK : elles doivent se rouvrir.
-        $user->tokens()->delete();
+        // Les autres sessions et l'extension ont été ouvertes avec l'ancien master password : elles se referment.
+        $this->access->revokeAll($user, $request->session()->getId());
+        // L'ancien identifiant est détruit : un cookie copié avant ce moment ne sert plus.
+        $request->session()->regenerate(true);
         $this->vault->grant($user);
+        $this->mailDelivery->send($user->email, new AlerteSecuriteMail($user, 'Master password modifié',
+            'Le master password de votre compte vient d’être changé. Vos autres appareils et l’extension ont été déconnectés.', $request->ip()));
         ActivityLogService::log('master_password_change', 'Master password changé (nouvelle KEK)', $user->id);
         session()->flash('toast', [
             'type' => 'success',
@@ -188,7 +209,7 @@ class SettingsController extends Controller
     {
         $request->validate([
             'mot_de_passe_actuel' => ['required', 'string'],
-            'nouveau_mot_de_passe' => ['required', 'string', 'min:8', 'confirmed'],
+            'nouveau_mot_de_passe' => ['required', 'string', 'confirmed', new MotDePasseCompte([$request->user()->email, $request->user()->name])],
         ]);
 
         $user = auth()->user();
@@ -200,6 +221,10 @@ class SettingsController extends Controller
 
         $appareilConnu = $this->devices->isKnown($request, $user);
         $user->update(['password' => Hash::make($request->nouveau_mot_de_passe)]);
+        $this->access->revokeAll($user, $request->session()->getId());
+        // L'ancien identifiant est détruit : un cookie copié avant ce moment ne sert plus.
+        $request->session()->regenerate(true);
+        ActivityLogService::log('mot_de_passe_change', 'Mot de passe du compte changé, autres appareils déconnectés', $user->id);
         // Les autres appareils sont oubliés ; celui-ci reste connu s'il l'était déjà.
         if ($appareilConnu) {
             $this->devices->remember($user);
@@ -214,7 +239,7 @@ class SettingsController extends Controller
             ->with('toast', [
                 'type' => 'success',
                 'titre' => 'Mot de passe modifié',
-                'message' => 'Votre mot de passe de connexion a été mis à jour.',
+                'message' => 'Vos autres appareils et l’extension ont été déconnectés.',
             ]);
     }
 
@@ -241,12 +266,13 @@ class SettingsController extends Controller
     public function desactiverTotp(Request $request): RedirectResponse
     {
         $user = auth()->user();
-        if (! $this->prouverMasterPassword($request)) {
+        if (! $this->proof->check($request)) {
             return back()->withErrors(['master_password' => 'Le master mot de passe est incorrect.'])
                 ->with('tab', 'securite');
         }
 
         $user->mfa()->where('type', 'totp')->update(['actif' => false]);
+        ActivityLogService::log('mfa_totp_desactive', 'Application d’authentification désactivée', $user->id);
         $this->mailDelivery->send($user->email, new TotpDesactiveMail($user));
 
         return redirect()->route('settings')->with('toast', [
@@ -292,7 +318,7 @@ class SettingsController extends Controller
     public function supprimerCompte(Request $request, DeleteOwnAccountService $deletion): RedirectResponse
     {
         // « suppression » et non « master_password », qui ouvre l'encart de désactivation du MFA.
-        if (! $this->prouverMasterPassword($request)) {
+        if (! $this->proof->check($request)) {
             return back()->withErrors(['suppression' => 'Le master password est incorrect.'])->with('tab', 'compte');
         }
 
@@ -343,7 +369,7 @@ class SettingsController extends Controller
             return back()->with('toast', ['type' => 'error', 'titre' => 'Erreur', 'message' => 'Vous ne pouvez pas révoquer votre session actuelle.']);
         }
 
-        \DB::table('sessions')->where('id', $sessionId)->where('user_id', $user->id)->delete();
+        $this->access->revokeSession($user, $sessionId);
         ActivityLogService::log('session_revoquee', 'Session révoquée manuellement');
 
         return back()->with('toast', ['type' => 'warning', 'titre' => 'Session révoquée', 'message' => 'La session a été déconnectée.']);
@@ -352,21 +378,10 @@ class SettingsController extends Controller
     public function revoquerToutesSessions(): RedirectResponse
     {
         $user = auth()->user();
-        $currentSessionId = session()->getId();
-
-        \DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $currentSessionId)->delete();
+        $this->access->revokeAll($user, session()->getId());
         ActivityLogService::log('sessions_revoquees', 'Toutes les autres sessions révoquées');
 
-        return back()->with('toast', ['type' => 'warning', 'titre' => 'Sessions révoquées', 'message' => 'Toutes les autres sessions ont été déconnectées.']);
-    }
-
-    /** Opération sensible : jeton dérivé du master password dans le navigateur (jamais le master password). */
-    private function prouverMasterPassword(Request $request): bool
-    {
-        $request->validate([...ClientCryptoRules::authToken(), 'master_password' => ['prohibited']]);
-        $keys = $request->user()->clesUser;
-
-        return $keys !== null && $this->authTokens->verify($keys, (string) $request->input('auth_token'));
+        return back()->with('toast', ['type' => 'warning', 'titre' => 'Sessions révoquées', 'message' => 'Les autres navigateurs et l’extension ont été déconnectés.']);
     }
 
     private function detectDevice(string $ua): string

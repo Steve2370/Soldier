@@ -10,7 +10,7 @@
         "build:extension-crypto": "node scripts/build-extension-crypto.mjs"
     },
     "dependencies": {
-        "alpinejs": "^3.15.8",
+        "@alpinejs/csp": "^3.15.8",
         "axios": "^1.11.0",
         "hash-wasm": "^4.13.0",
         "qrcode": "^1.5.4",

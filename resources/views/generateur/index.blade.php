@@ -2,7 +2,7 @@
 @section('title', 'Générateur de mot de passe')
 
 @section('content')
-    <div style="max-width: 1100px;" x-data="generateur()" x-init="generer()">
+    <div style="max-width: 1100px;" x-data="generateur">
 
         <div class="s-page-head">
             <div>
@@ -20,7 +20,7 @@
                 <div class="s-mono s-gen-output"
                      aria-live="polite"
                      x-text="motDePasse || '···'"
-                     x-effect="motDePasse && window.soldierScramble && window.soldierScramble($el, motDePasse, 520)"></div>
+                     x-effect="animer($el)"></div>
 
                 <div style="display: flex; gap: 10px; flex-shrink: 0;">
                     <button @click="generer()" class="btn-secondary" title="Regénérer">
@@ -71,7 +71,7 @@
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">symboles possibles</div>
             </div>
             <div class="card s-glow" style="padding: 18px; text-align: center;">
-                <div class="s-neon" style="font-size: 1.05rem; min-height: 1.9rem; display: flex; align-items: center; justify-content: center;" x-text="window.soldierCrackTime ? window.soldierCrackTime(entropie) : '—'"></div>
+                <div class="s-neon" style="font-size: 1.05rem; min-height: 1.9rem; display: flex; align-items: center; justify-content: center;" x-text="tempsCassage"></div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">pour le casser (10¹⁰ essais/s)</div>
             </div>
         </div>
@@ -81,7 +81,7 @@
                 <div role="tablist" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(4,10,16,.9); border: 1px solid var(--border); margin-bottom: 16px; width: fit-content; max-width: 100%;">
                     <button
                         role="tab"
-                        @click="type = 'password'; generer()"
+                        @click="choisirType('password')"
                         :class="type === 'password' ? 'tab-active' : 'tab'"
                         :aria-selected="type === 'password'"
                     >
@@ -90,7 +90,7 @@
                     </button>
                     <button
                         role="tab"
-                        @click="type = 'passphrase'; generer()"
+                        @click="choisirType('passphrase')"
                         :class="type === 'passphrase' ? 'tab-active' : 'tab'"
                         :aria-selected="type === 'passphrase'"
                     >
@@ -108,7 +108,7 @@
                                 <label for="gen_longueur" style="margin-bottom: 0;">Longueur</label>
                                 <div class="s-value-pill" x-text="longueur"></div>
                             </div>
-                            <div class="s-range" @click="longueur = Math.round($event.offsetX / $el.offsetWidth * (64 - 8) + 8); generer()">
+                            <div class="s-range" @click="choisirLongueur($event)">
                                 <div class="s-range-fill" :style="'width: ' + ((longueur - 8) / (64 - 8) * 100) + '%'"></div>
                                 <input id="gen_longueur" type="range" min="8" max="64" x-model.number="longueur" @input="generer()" class="s-range-input">
                             </div>
@@ -132,7 +132,7 @@
                                         <input
                                             type="checkbox"
                                             id="opt_{{ $key }}"
-                                            @change="options.{{ $key }} = $event.target.checked; generer()"
+                                            @change="basculer('{{ $key }}', $event.target.checked)"
                                             :checked="options.{{ $key }}"
                                             class="s-sr"
                                         >
@@ -169,7 +169,7 @@
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 @foreach(['-' => 'Tiret (-)', '_' => 'Underscore (_)', '.' => 'Point (.)', ' ' => 'Espace', '' => 'Aucun'] as $val => $lab)
                                     <button type="button"
-                                            @click="separateur = '{{ $val }}'; generer()"
+                                            @click="choisirSeparateur('{{ $val }}')"
                                             :class="separateur === '{{ $val }}' ? 'sep-btn-active' : 'sep-btn'"
                                     >{{ $lab }}</button>
                                 @endforeach
@@ -216,7 +216,7 @@
 
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .s-gen-output { flex: 1 1 380px; min-width: 0; font-size: clamp(1.15rem, 2.3vw, 1.9rem); letter-spacing: .04em; line-height: 1.4; word-break: break-all; color: var(--text-primary); min-height: 2.6rem; text-shadow: 0 0 14px rgba(79,195,247,.25); }
         .tab, .tab-active {
             display: inline-flex; align-items: center; gap: 8px;

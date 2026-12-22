@@ -4,6 +4,8 @@ import { changeMasterPassword, deriveMasterSecrets, WrongMasterPasswordError, ty
 import { HttpError, get, post } from '../vault/http'
 import { currentUserId, saveKeys } from '../vault/session'
 import { faviconsEnabled, setFaviconsEnabled } from '../vault/favicon'
+import { askMasterPassword } from './dialog'
+import { weakMaster } from './strength'
 
 interface SettingsData {
     onglet: string
@@ -33,15 +35,11 @@ export function settings(initialOnglet: string, hasErrors: boolean): SettingsDat
         totpSecret: '',
 
         async configurerTotp(this: AlpineComponentThis, url: string): Promise<void> {
+            const masterPassword = await askMasterPassword('Ajouter l’Authenticator', 'Confirmez votre master password pour afficher le QR code.')
+            if (!masterPassword) return
             this.showTotpSetup = true
             try {
-                const res = await fetch(url, {
-                    headers: {
-                        'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement).content,
-                        'Accept': 'application/json',
-                    },
-                })
-                const data = await res.json()
+                const data = await post<{ secret: string; otpauth_url: string }>(url, { auth_token: await authTokenFor(masterPassword) })
                 this.totpSecret = data.secret
 
                 // Le QR code est généré entièrement côté client à partir de l'otpauth_url :
@@ -51,8 +49,9 @@ export function settings(initialOnglet: string, hasErrors: boolean): SettingsDat
                 if (canvas && data.otpauth_url) {
                     await QRCode.toCanvas(canvas, data.otpauth_url, { width: 150, margin: 1 })
                 }
-            } catch {
-                showToast('error', 'Erreur', 'Impossible de générer le QR code.')
+            } catch (error) {
+                this.showTotpSetup = false
+                showToast('error', 'Erreur', error instanceof HttpError ? error.firstMessage('Impossible de générer le QR code.') : 'Impossible de générer le QR code.')
             }
         },
 
@@ -68,9 +67,9 @@ export function settings(initialOnglet: string, hasErrors: boolean): SettingsDat
     }
 }
 
-export function avatarUpload(initialUrl: string) {
+export function avatarUpload() {
     return {
-        previewUrl: initialUrl as string,
+        previewUrl: '' as string,
         uploading: false as boolean,
 
         previewFile(event: Event): void {
@@ -85,6 +84,11 @@ export function avatarUpload(initialUrl: string) {
             reader.readAsDataURL(file)
             this.uploading = true
         },
+
+        envoyer(event: Event): void {
+            this.previewFile(event)
+            ;(event.target as HTMLInputElement).form?.submit()
+        },
     }
 }
 
@@ -92,7 +96,7 @@ export function avatarUpload(initialUrl: string) {
 
 
 /** Jeton prouvant le master password (dérivé ici ; le master password n'est jamais envoyé). */
-async function authTokenFor(masterPassword: string): Promise<string> {
+export async function authTokenFor(masterPassword: string): Promise<string> {
     const kdf = await post<{ kdf_salt: string; kdf_params: unknown }>('/coffre/kdf')
     return (await deriveMasterSecrets(kdf.kdf_salt, kdf.kdf_params, masterPassword)).authToken
 }
@@ -137,7 +141,8 @@ export function initProofForms(): void {
             }
             const ancien = value('[data-zk-old]')
             const nouveau = value('[data-zk-new]')
-            if (nouveau.length < 10) return fail('Le nouveau master password doit contenir au moins 10 caractères.')
+            const faiblesse = weakMaster(nouveau)
+            if (faiblesse) return fail(faiblesse)
             if (nouveau !== value('[data-zk-confirm]')) return fail('Les nouveaux master passwords ne correspondent pas.')
             if (nouveau === ancien) return fail('Le nouveau master password doit être différent de l’ancien.')
             if (errorBox) errorBox.hidden = true

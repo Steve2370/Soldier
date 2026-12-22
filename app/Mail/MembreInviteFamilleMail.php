@@ -20,7 +20,7 @@ class MembreInviteFamilleMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->proprietaire->name . ' vous a ajouté à son groupe Soldier Famille');
+        return new Envelope(subject: $this->proprietaire->name . ' vous invite dans son groupe Soldier Famille');
     }
 
     public function content(): Content

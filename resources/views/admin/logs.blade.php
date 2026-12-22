@@ -106,7 +106,7 @@
         </div>
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .logs-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 20px; margin-bottom: 20px; }
         .logs-filters > div { flex: 1 1 160px; }
         .logs-filters label { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: .14em; text-transform: uppercase; }

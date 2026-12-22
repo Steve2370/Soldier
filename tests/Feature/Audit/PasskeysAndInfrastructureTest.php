@@ -22,11 +22,11 @@ class PasskeysAndInfrastructureTest extends LegacySchemaAuditTestCase
 
     public function test_passkey_registration_options_include_user_and_excluded_credentials(): void
     {
-        $user = $this->user();
-        $this->unlock($user, random_bytes(32));
+        [$user, $browser] = $this->registeredUser();
+        $this->unlock($user);
         $credential = rtrim(strtr(base64_encode('audit-credential-id'), '+/', '-_'), '=');
         Passkey::create(['user_id' => $user->id, 'nom' => 'Audit', 'credential_id' => $credential, 'cle_publique' => '{}']);
-        $response = $this->postJson('/passkeys/options-inscription')->assertOk();
+        $response = $this->postJson('/passkeys/options-inscription', ['auth_token' => $browser['auth_token']])->assertOk();
         self::assertSame($user->email, $response->json('user.name'));
         self::assertSame('required', $response->json('authenticatorSelection.userVerification'));
         self::assertSame($credential, $response->json('excludeCredentials.0.id'));
@@ -41,8 +41,9 @@ class PasskeysAndInfrastructureTest extends LegacySchemaAuditTestCase
 
     public function test_malformed_passkey_attestation_cannot_be_registered(): void
     {
-        $this->unlock($this->user(), random_bytes(32));
-        $this->postJson('/passkeys/options-inscription')->assertOk();
+        [$user, $browser] = $this->registeredUser();
+        $this->unlock($user);
+        $this->postJson('/passkeys/options-inscription', ['auth_token' => $browser['auth_token']])->assertOk();
         $this->postJson('/passkeys/inscrire', ['credential' => ['id' => 'audit', 'type' => 'public-key']])->assertUnprocessable();
         $this->assertDatabaseCount('passkeys', 0);
     }
@@ -89,7 +90,7 @@ class PasskeysAndInfrastructureTest extends LegacySchemaAuditTestCase
     public function test_favicon_proxy_is_cached_and_does_not_fetch_user_supplied_urls(): void
     {
         $this->unlock($this->user(), random_bytes(32));
-        Http::fake(['www.google.com/*' => Http::response('fake-image', 200, ['Content-Type' => 'image/png'])]);
+        Http::fake(['www.google.com/*' => Http::response(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), 200, ['Content-Type' => 'image/png'])]);
         $this->get('/favicon?domain=example.com')->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->get('/favicon?domain=EXAMPLE.COM')->assertOk();
         Http::assertSentCount(1);

@@ -105,6 +105,8 @@ Connexion : `/connexion` (courriel) → `/connexion/password` (mot de passe du *
 | POST | `/coffre/migration` | passage v1 → v2 par lots, coffres possédés seulement |
 | POST | `/partage/destinataires`, `/partage` | clés publiques, puis invitations avec une IK chiffrée par élément et par destinataire |
 | POST | `/famille/creer`, `/famille/destinataire`, `/famille/inviter` | DK Famille créée puis chiffrée pour chaque membre par le navigateur |
+| POST, DELETE | `/famille/invitations/{id}/accepter`, `/famille/invitations/{id}` | accord ou refus de la personne invitée ; le coffre Famille ne lui est visible qu'après son accord |
+| POST | `/settings/totp/configurer`, `/passkeys/options-inscription` | exigent `auth_token` : le master password est redemandé |
 
 Les pages (`/dashboard`, `/services/{id}`, `/corbeille`, `/partage`, `/famille`…) ne contiennent que leur structure ; le navigateur les remplit après déchiffrement. Les routes du coffre exigent la preuve (`EnsureVaultProof`) : sans elle, une page renvoie vers `/deverrouiller` et une requête JSON reçoit 423. L'inscription envoie, au lieu du master password, les clés chiffrées générées par le navigateur ; un champ `master_password` est refusé partout.
 
@@ -147,7 +149,7 @@ Au changement de master password, le client génère aussi une nouvelle KEK et r
 
 - Un serveur compromis pourrait servir un JavaScript modifié qui vole le master password à la saisie. C'est la limite de tout gestionnaire web (Bitwarden, 1Password web) ; l'extension, dont le code est figé par le Chrome Web Store, n'y est pas exposée. Atténuations : CSP stricte, intégrité des scripts, audit externe.
 - Les comptes TOTP dont le secret n'a pas été converti aux étapes 1–2 (aucune connexion TOTP réussie depuis) ne peuvent plus valider ce code, ni sur le site ni dans l'API, car le serveur n'a plus la KEK : ils utilisent un code de récupération puis réactivent le TOTP. `php artisan soldier:zk-etat` les compte avant le déploiement.
-- Les favicons révèlent les domaines au serveur au moment de l'affichage (proxy `/favicon`, qui ne conserve rien). Choix de Beltran (8 déc. 2026) : activés par défaut, comme Bitwarden ; un réglage propre au navigateur (Paramètres → Sécurité) les coupe, et l'on revient alors aux initiales et icônes de type.
+- Les favicons révèlent les domaines au serveur au moment de l'affichage (proxy `/favicon` ; l'image reste 14 jours en cache sous une empreinte HMAC, sans le nom du site). Choix de Beltran (8 déc. 2026) : activés par défaut, comme Bitwarden ; un réglage propre au navigateur (Paramètres → Sécurité) les coupe, et l'on revient alors aux initiales et icônes de type.
 - La clé publique d'un destinataire est fournie par le serveur. Le formulaire de partage affiche son empreinte pour une vérification hors ligne ; un serveur malveillant pourrait sinon substituer sa propre clé.
-- Aucune CSP stricte n'est encore en place (scripts en ligne dans les gabarits) : c'est la priorité de l'étape 5, car une injection de script sur le site exposerait les clés déverrouillées.
+- Une injection de script sur le site exposerait les clés déverrouillées. La CSP n'autorise que nos fichiers JavaScript, sans script en ligne ni `eval`, et interdit d'envoyer des données à un autre site (voir [SECURITE.md](SECURITE.md)).
 - La recherche dans un partage par adresse courriel indique si un compte existe, car il faut sa clé publique pour chiffrer.

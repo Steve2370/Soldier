@@ -6,25 +6,25 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
 
 /**
- * Proxy/cache serveur pour les favicons (M3 de l'audit sécurité).
+ * Proxy des icônes de sites : le navigateur ne parle jamais à Google directement.
  *
- * Auparavant, le navigateur chargeait directement
- * https://www.google.com/s2/favicons?domain=... pour chaque élément du coffre —
- * ce qui révélait à Google la liste des domaines pour lesquels l'utilisateur a un
- * compte enregistré, à chaque affichage du tableau de bord. Un password manager
- * "zero-knowledge" ne devrait fuiter cette métadonnée à aucun tiers.
- *
- * Ce contrôleur fait la requête sortante vers Google lui-même, côté serveur (le
- * serveur connaît déjà le domaine en clair — il est stocké non chiffré dans
- * `elements_coffres.url`/`favicon_url` — donc rien n'est exposé de plus qu'avant à
- * l'opérateur du serveur), met le résultat en cache, et ne sert au navigateur que
- * des octets d'image provenant de notre propre domaine.
+ * Le cache est indexé par une empreinte du domaine (HMAC avec la clé de l'application) :
+ * la table de cache ne donne donc pas la liste des sites utilisés. Seules de petites
+ * images matricielles sont renvoyées, d'après leur contenu et non d'après l'en-tête reçu.
  */
 class FaviconController extends Controller
 {
     private const int CACHE_TTL_JOURS = 14;
+
+    private const int TAILLE_MAX = 200_000;
+
+    /** Jamais de SVG ni de HTML : un tel fichier servi depuis notre domaine pourrait contenir un script. */
+    private const array TYPES = ['image/png', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/jpeg', 'image/gif', 'image/webp'];
 
     /**
      * Format de nom de domaine valide (labels alphanumériques séparés par des
@@ -40,7 +40,7 @@ class FaviconController extends Controller
         ]);
 
         $domain = strtolower($request->query('domain'));
-        $cleCache = 'favicon:' . $domain;
+        $cleCache = 'favicon:'.hash_hmac('sha256', $domain, (string) config('app.key'));
 
         $image = Cache::get($cleCache);
 
@@ -70,7 +70,9 @@ class FaviconController extends Controller
     private function recuperer(string $domain): ?array
     {
         try {
-            $reponse = Http::timeout(5)->get('https://www.google.com/s2/favicons', [
+            $reponse = Http::timeout(5)->withOptions(['allow_redirects' => [
+                'max' => 2, 'protocols' => ['https'], 'on_redirect' => self::verifierRedirection(...),
+            ]])->get('https://www.google.com/s2/favicons', [
                 'domain' => $domain,
                 'sz' => 128,
             ]);
@@ -82,9 +84,20 @@ class FaviconController extends Controller
             return null;
         }
 
-        return [
-            'body' => base64_encode($reponse->body()),
-            'content_type' => $reponse->header('Content-Type') ?: 'image/png',
-        ];
+        $body = $reponse->body();
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($body);
+        if ($body === '' || strlen($body) > self::TAILLE_MAX || ! in_array($type, self::TYPES, true)) {
+            return null;
+        }
+
+        return ['body' => base64_encode($body), 'content_type' => $type];
+    }
+
+    /** Google redirige vers gstatic.com ; toute autre destination est refusée. */
+    private static function verifierRedirection(RequestInterface $request, ResponseInterface $response, UriInterface $uri): void
+    {
+        if (! preg_match('/(^|\.)(google|gstatic)\.com$/', $uri->getHost())) {
+            throw new \RuntimeException('Redirection d’icône refusée.');
+        }
     }
 }

@@ -37,7 +37,7 @@
                     <div class="flex" x-show="!icone" style="width:100%; height:100%; align-items:center; justify-content:center;">{!! $svgFallback !!}</div>
                 </div>
                 <div style="min-width: 0;">
-                    <h1 style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="contenu?.label"></h1>
+                    <h1 style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" x-text="titre"></h1>
                     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px;">
                         <a x-show="lienUrl" :href="lienUrl" target="_blank" rel="noopener noreferrer" class="s-mono inline-flex"
                            style="font-size: 0.8rem; text-decoration: none; align-items: center; gap: 5px;">
@@ -76,7 +76,7 @@
                             <div class="champ-value">
                                 <span class="s-mono" style="letter-spacing: 0.08em;" x-ref="mdp" :class="showMdp ? 's-decrypting' : ''" x-text="showMdp ? v('mot_de_passe') : '••••••••••••'"></span>
                                 <div style="display: flex; gap: 4px;">
-                                    <button @click="showMdp = !showMdp; showMdp && $nextTick(() => window.soldierScramble($refs.mdp, $refs.mdp.textContent, 650))" class="copy-btn" aria-label="Afficher ou masquer le mot de passe">
+                                    <button @click="basculerMdp()" class="copy-btn" aria-label="Afficher ou masquer le mot de passe">
                                         <svg x-show="!showMdp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                         <svg x-show="showMdp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                                     </button>
@@ -263,7 +263,7 @@
 
     {{-- The confirmation dialog is owned by the page component. --}}
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .s-big-tile { position: relative; width: 70px; height: 70px; border-radius: 18px; background: #0e1a27; border: 1px solid rgba(79,195,247,0.45); display: flex; align-items: center; justify-content: center; overflow: visible; flex-shrink: 0; color: var(--accent-ultra); box-shadow: 0 0 30px rgba(79,195,247,.35); }
         .s-big-tile::after { content: ""; position: absolute; inset: -6px; border-radius: 22px; border: 1px solid rgba(79,195,247,.5); animation: s-tile-pulse 2.6s ease-out infinite; pointer-events: none; }
         @keyframes s-tile-pulse { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.25); opacity: 0; } }

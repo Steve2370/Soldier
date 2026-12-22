@@ -127,9 +127,12 @@ return [
     |
     */
 
+    // « __Host- » : le navigateur refuse que ce cookie vienne d'un sous-domaine ou d'une page non chiffrée.
+    // Ce préfixe exige le HTTPS, le chemin « / » et aucun domaine.
     'cookie' => env(
         'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
+        (env('SESSION_SECURE_COOKIE', env('APP_ENV', 'production') === 'production') && env('SESSION_PATH', '/') === '/' && ! env('SESSION_DOMAIN') ? '__Host-' : '')
+            .Str::slug((string) env('APP_NAME', 'laravel')).'-session'
     ),
 
     /*

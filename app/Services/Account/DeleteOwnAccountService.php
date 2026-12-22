@@ -2,6 +2,7 @@
 
 namespace App\Services\Account;
 
+use App\Models\ActivityLog;
 use App\Models\FamilyGroup;
 use App\Models\FamilyMember;
 use App\Models\User;
@@ -48,6 +49,7 @@ final readonly class DeleteOwnAccountService
             $user->mfa()->delete();
             $user->passKeys()->delete();
             $user->tokens()->delete();
+            ActivityLog::oublierAdresse($user->email);
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->forceFill(['avatar' => null, 'remember_token' => null])->save();
             $user->delete();

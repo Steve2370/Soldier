@@ -1,4 +1,4 @@
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .type-btn {
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
         min-height: 92px; padding: 12px 8px; border-radius: 12px;

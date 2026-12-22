@@ -6,7 +6,7 @@
 import { createAccount } from '../zk/account'
 import { HttpError, post } from '../vault/http'
 import { saveKeys } from '../vault/session'
-import { MIN_MASTER_LENGTH, strength } from './strength'
+import { strength, weakMaster } from './strength'
 
 export function inscriptionForm() {
     return {
@@ -34,8 +34,9 @@ export function inscriptionForm() {
             const champ = (name: string) => String(data.get(name) ?? '')
             this.erreurs = {}
 
-            if (this.masterPassword.length < MIN_MASTER_LENGTH) {
-                this.erreurs.master_password = `Le master password doit contenir au moins ${MIN_MASTER_LENGTH} caractères.`
+            const faiblesse = weakMaster(this.masterPassword)
+            if (faiblesse) {
+                this.erreurs.master_password = faiblesse
             } else if (this.masterPassword !== this.masterConfirmation) {
                 this.erreurs.master_password_confirmation = 'Les master passwords ne correspondent pas.'
             } else if (this.masterPassword === champ('password')) {

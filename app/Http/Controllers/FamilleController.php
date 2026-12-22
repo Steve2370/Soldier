@@ -38,7 +38,10 @@ class FamilleController extends Controller
         /** @var User $user */
         $user = $request->user();
         $group = FamilyGroup::where('owner_id', $user->id)->with('members.user')->first();
-        $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->with('group.owner')->first();
+        $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->acceptes()->with('group.owner')->first();
+        $invitations = FamilyMember::where('user_id', $user->id)->where('role', 'member')->invites()->with('group.owner')->get();
+        $enAttente = $group ? $group->members()->invites()->pluck('id')->all() : [];
+        $membership?->group->load(['members' => fn ($q) => $q->acceptes(), 'members.user']);
         $familyGroup = $group ?? $membership?->group;
 
         $secretsPartages = collect();
@@ -55,6 +58,8 @@ class FamilleController extends Controller
             'user' => $user,
             'group' => $group,
             'membership' => $membership,
+            'invitations' => $invitations,
+            'enAttente' => $enAttente,
             'secretsPartages' => $secretsPartages,
             'familyVaultId' => $familyGroup?->coffre_id,
             'rotationRequise' => $group && $group->coffre_id
@@ -115,14 +120,34 @@ class FamilleController extends Controller
         $user = $request->user();
         $group = FamilyGroup::where('owner_id', $user->id)->with('members')->firstOrFail();
         $destinataire = $this->memberships->candidate($group, $user, (string) $request->input('email'));
-        $this->memberships->add($group, $destinataire, (string) $request->input('data_key_encrypted'));
+        $this->memberships->invite($group, $destinataire, (string) $request->input('data_key_encrypted'));
 
-        $this->mailDelivery->send($user->email, new MembreFamilleAjouteMail($user, $destinataire));
         $this->mailDelivery->send($destinataire->email, new MembreInviteFamilleMail($user, $destinataire));
-        ActivityLogService::log('famille_membre_invite', "Membre ajouté : {$destinataire->email}");
-        session()->flash('toast', ['type' => 'success', 'titre' => 'Membre ajouté', 'message' => "{$destinataire->name} a été ajouté à votre groupe."]);
+        ActivityLogService::log('famille_membre_invite', 'Invitation envoyée au compte #'.$destinataire->id);
+        session()->flash('toast', ['type' => 'success', 'titre' => 'Invitation envoyée', 'message' => "{$destinataire->name} rejoindra votre groupe après avoir accepté."]);
 
         return response()->json(['redirect' => route('famille.index')], 201);
+    }
+
+    /** Accord de la personne invitée : sans lui, le coffre Famille n'apparaît jamais chez elle. */
+    public function accepter(Request $request, FamilyMember $member): RedirectResponse
+    {
+        abort_unless($member->user_id === $request->user()->id && $member->estInvite(), 403);
+        $this->memberships->accept($member);
+        $owner = $member->group->owner;
+        $this->mailDelivery->send($owner->email, new MembreFamilleAjouteMail($owner, $request->user()));
+        ActivityLogService::log('famille_rejointe', 'A rejoint un groupe famille');
+
+        return redirect()->route('famille.index')->with('toast', ['type' => 'success', 'titre' => 'Groupe rejoint', 'message' => "Vous faites partie du groupe de {$owner->name}."]);
+    }
+
+    public function refuser(Request $request, FamilyMember $member): RedirectResponse
+    {
+        abort_unless($member->user_id === $request->user()->id && $member->estInvite(), 403);
+        $this->revocation->remove($member);
+        ActivityLogService::log('famille_refusee', 'Invitation famille refusée');
+
+        return redirect()->route('dashboard')->with('toast', ['type' => 'info', 'titre' => 'Invitation refusée', 'message' => 'Vous n’avez pas rejoint ce groupe.']);
     }
 
     public function retirer(FamilyMember $member): RedirectResponse
@@ -144,7 +169,7 @@ class FamilleController extends Controller
     public function quitter(): RedirectResponse
     {
         $user = auth()->user();
-        $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->firstOrFail();
+        $membership = FamilyMember::where('user_id', $user->id)->where('role', 'member')->acceptes()->firstOrFail();
         $this->revocation->remove($membership);
         ActivityLogService::log('famille_quitte', 'A quitté le groupe famille');
 

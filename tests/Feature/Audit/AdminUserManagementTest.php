@@ -19,7 +19,7 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
     {
         $admin = $this->user(['is_admin' => true]);
         $target = $this->user(['name' => '<img src=x onerror=alert(1)>']);
-        $this->actingAs($admin)->get('/admin?tab=users')->assertOk()
+        $this->actingAsAdmin($admin)->get('/admin?tab=users')->assertOk()
             ->assertSee(route('admin.users.supprimer', $target), false)
             ->assertSee('confirmation_email')->assertSee('Offrir le forfait Famille')
             ->assertDontSee('action="'.route('admin.users.supprimer', $admin).'"', false)
@@ -42,7 +42,7 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
     {
         $admin = $this->user(['is_admin' => true]);
         $target = $this->user();
-        $this->actingAs($admin);
+        $this->actingAsAdmin($admin);
         foreach (['', 'wrong@example.test'] as $email) {
             $this->deleteJson('/admin/users/'.$target->id, ['confirmation_email' => $email])
                 ->assertUnprocessable()->assertJsonValidationErrors('confirmation_email');
@@ -63,7 +63,7 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
     {
         $user = $this->user();
         $user->subscriptions()->create(['type' => 'famille', 'stripe_id' => 'sub_test', 'stripe_status' => $status]);
-        $this->actingAs($this->user(['is_admin' => true]))
+        $this->actingAsAdmin()
             ->deleteJson('/admin/users/'.$user->id, ['confirmation_email' => $user->email])
             ->assertUnprocessable()->assertJsonValidationErrors('confirmation_email');
         $this->assertDatabaseHas('users', ['id' => $user->id]);
@@ -74,7 +74,7 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
     {
         $user = $this->user();
         $sub = $user->subscriptions()->create(['type' => 'famille', 'stripe_id' => 'sub_test', 'stripe_status' => 'canceled', 'ends_at' => now()->addDay()]);
-        $this->actingAs($this->user(['is_admin' => true]));
+        $this->actingAsAdmin();
         $this->deleteJson('/admin/users/'.$user->id, ['confirmation_email' => $user->email])->assertUnprocessable();
         $sub->update(['ends_at' => now()->subMinute()]);
         $this->delete('/admin/users/'.$user->id, ['confirmation_email' => $user->email])->assertRedirect();
@@ -102,7 +102,7 @@ class AdminUserManagementTest extends LegacySchemaAuditTestCase
         DB::table('sessions')->insert(['id' => 'target-session', 'user_id' => $target->id, 'payload' => 'test', 'last_activity' => time()]);
         DB::table('password_reset_tokens')->insert(['email' => $target->email, 'token' => 'test-only']);
         $vault->delete(); // A previously trashed vault must also be purged.
-        $this->actingAs($admin)->delete('/admin/users/'.$target->id, ['confirmation_email' => $target->email])->assertRedirect();
+        $this->actingAsAdmin($admin)->delete('/admin/users/'.$target->id, ['confirmation_email' => $target->email])->assertRedirect();
         foreach (['users' => $target->id, 'coffres' => $vault->id, 'elements_coffres' => $element->id,
             'shares_coffre' => $share->id, 'family_groups' => $group->id] as $table => $id) {
             $this->assertDatabaseMissing($table, ['id' => $id]);

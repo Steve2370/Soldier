@@ -46,7 +46,7 @@
         </div>
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .succes-seal { position: relative; width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(4,10,16,.9); }
         .succes-seal.is-active { border: 1px solid rgba(61,245,192,.55); box-shadow: 0 0 40px rgba(61,245,192,.3); }
         .succes-seal.is-pending { border: 1px solid rgba(242,181,68,.55); box-shadow: 0 0 40px rgba(242,181,68,.2); }

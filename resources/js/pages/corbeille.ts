@@ -38,6 +38,11 @@ export function corbeille() {
             return j <= 3 ? '#ff5a64' : j <= 10 ? '#f2b544' : '#4fc3f7'
         },
 
+        jauge(item: VaultItem): string {
+            const couleur = this.couleur(item)
+            return `width:${Math.round(this.jours(item) / RETENTION_DAYS * 100)}%; background:${couleur}; box-shadow: 0 0 8px ${couleur}`
+        },
+
         depuis(item: VaultItem): string {
             const deleted = Date.parse(item.supprimeLe ?? '')
             if (Number.isNaN(deleted)) return ''

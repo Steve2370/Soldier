@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use App\Services\Partage\AcceptShareInvitation;
+use App\Services\Partage\RevokeShare;
 use App\Services\Partage\SendShareInvitations;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +30,7 @@ class PartageController extends Controller
         private readonly SendShareInvitations $sendInvitations,
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly AcceptShareInvitation $acceptInvitation,
+        private readonly RevokeShare $revokeShare,
     ) {}
 
     public function index(Request $request): View
@@ -49,7 +51,7 @@ class PartageController extends Controller
             ->where('expire_le', '>', now())->orderByDesc('created_at')->get();
 
         $coffres = $user->coffres()->withCount('elements')->get(['id', 'nom']);
-        $familyGroup = FamilyGroup::where('owner_id', $user->id)->with('members.user')->first();
+        $familyGroup = FamilyGroup::where('owner_id', $user->id)->with(['members' => fn ($q) => $q->acceptes(), 'members.user'])->first();
         $familyMembers = $familyGroup ? $familyGroup->members->where('role', 'member') : collect();
 
         return view('partage.index', compact(
@@ -117,7 +119,7 @@ class PartageController extends Controller
         abort_if($share->proprietaire_id !== auth()->id(), 403);
 
         $nomDestinataire = $share->destinataire->name;
-        $share->delete();
+        $this->revokeShare->revokeVault($share);
         ActivityLogService::log('partage_revoque', "Accès révoqué pour {$nomDestinataire}");
 
         return redirect()->route('partage.index')->with('toast', [
@@ -130,7 +132,7 @@ class PartageController extends Controller
         abort_if($partage->proprietaire_id !== $request->user()->id, 403);
 
         $nomDestinataire = $partage->destinataire?->name ?? 'Le destinataire';
-        $partage->delete();
+        $this->revokeShare->revokeItem($partage);
         ActivityLogService::log('partage_revoque', "Accès à un élément révoqué pour {$nomDestinataire}");
 
         $toast = ['type' => 'warning', 'titre' => 'Accès révoqué', 'message' => "{$nomDestinataire} n'a plus accès à cet élément."];
@@ -145,7 +147,7 @@ class PartageController extends Controller
         abort_if($invitation->expediteur_id !== auth()->id(), 403);
 
         $invitation->update(['statut' => 'expiree']);
-        ActivityLogService::log('invitation_annulee', "Invitation annulée pour {$invitation->email_destinataire}");
+        ActivityLogService::log('invitation_annulee', 'Invitation annulée (#'.$invitation->id.')');
 
         return redirect()->route('partage.index')->with('toast', [
             'type' => 'info', 'titre' => 'Invitation annulée', 'message' => 'L\'invitation a été annulée.',

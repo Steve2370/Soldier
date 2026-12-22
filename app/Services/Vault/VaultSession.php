@@ -18,6 +18,9 @@ final readonly class VaultSession
 {
     private const string KEY = 'zk.preuve';
 
+    /** Durée absolue, même avec une activité continue : la preuve est ensuite redemandée. */
+    public const int MAX_AGE_MINUTES = 12 * 60;
+
     public function __construct(private Session $session, private MasterAuthToken $tokens) {}
 
     /** Vérifie le jeton ; en cas de succès, la session peut recevoir les données chiffrées. */
@@ -38,11 +41,12 @@ final readonly class VaultSession
         $this->session->put(self::KEY, ['user' => $user->id, 'at' => now()->timestamp]);
     }
 
-    public function isProven(?User $user): bool
+    public function isProven(?User $user, int $maxAgeMinutes = self::MAX_AGE_MINUTES): bool
     {
         $proof = $this->session->get(self::KEY);
 
-        return $user !== null && is_array($proof) && ($proof['user'] ?? null) === $user->id;
+        return $user !== null && is_array($proof) && ($proof['user'] ?? null) === $user->id
+            && (int) ($proof['at'] ?? 0) > now()->subMinutes($maxAgeMinutes)->timestamp;
     }
 
     public function forget(): void

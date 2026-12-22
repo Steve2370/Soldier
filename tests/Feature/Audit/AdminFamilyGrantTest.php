@@ -17,7 +17,7 @@ class AdminFamilyGrantTest extends AuditTestCase
         $user->fill(['family_granted_at' => now()])->save();
         self::assertNull($user->fresh()->family_granted_at);
         $admin = $this->user(['is_admin' => true]);
-        $this->actingAs($admin);
+        $this->actingAsAdmin($admin);
         for ($i = 0; $i < 2; $i++) {
             $this->put('/admin/users/'.$user->id.'/family-grant')->assertRedirect();
         }
@@ -56,7 +56,7 @@ class AdminFamilyGrantTest extends AuditTestCase
         [$independent] = $this->share($owner, $member, $independentVault, $independentKey);
         $this->unlock($member, random_bytes(32), $private);
         $this->get('/famille')->assertOk();
-        $this->actingAs($admin)->deleteJson('/admin/users/'.$owner->id.'/family-grant')->assertUnprocessable();
+        $this->actingAsAdmin($admin)->deleteJson('/admin/users/'.$owner->id.'/family-grant')->assertUnprocessable();
         self::assertNotNull($owner->fresh()->family_granted_at);
         $this->delete('/admin/users/'.$owner->id.'/family-grant', ['confirmation' => '1'])->assertRedirect();
         self::assertNull($owner->fresh()->family_granted_at);
@@ -78,7 +78,7 @@ class AdminFamilyGrantTest extends AuditTestCase
 
     public function test_service_also_rejects_non_admin_and_unknown_targets(): void
     {
-        $this->actingAs($this->user(['is_admin' => true]))->putJson('/admin/users/999999/family-grant')->assertNotFound();
+        $this->actingAsAdmin()->putJson('/admin/users/999999/family-grant')->assertNotFound();
         $this->expectException(HttpException::class);
         app(FamilyGrantService::class)->setGranted($this->user(), $this->user(), true);
     }
