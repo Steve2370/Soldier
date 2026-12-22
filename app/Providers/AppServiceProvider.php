@@ -64,12 +64,17 @@ class AppServiceProvider extends ServiceProvider
     private function registerRateLimiters(): void
     {
         RateLimiter::for('connexion', function (Request $request) {
-            // L'email est dans le corps de la requête à l'étape 1 (/connexion) et
-            // uniquement en session à l'étape 2 (/connexion/password).
-            $email = $request->input('email') ?? session('login_email');
-            $cle = strtolower((string) $email).'|'.$request->ip();
+            // Étape 2 (/connexion/password) : le compte visé est celui de la session, le
+            // seul que le contrôleur utilise. Un « email » envoyé dans le corps ne doit
+            // jamais choisir le compteur, sinon il suffit de le changer à chaque essai.
+            $etapeMotDePasse = $request->routeIs('connexion.password.post');
+            $compte = self::normaliserEmail($etapeMotDePasse ? session('login_email') : $request->input('email'));
+            $limites = [
+                Limit::perMinute(5)->by('compte-ip:'.$compte.'|'.$request->ip()),
+                Limit::perMinute(30)->by('ip:'.$request->ip()),
+            ];
 
-            return Limit::perMinute(5)->by($cle);
+            return $etapeMotDePasse ? [...$limites, ...self::limitesHorairesParCompte($compte, $request)] : $limites;
         });
 
         RateLimiter::for('inscription', function (Request $request) {
@@ -78,9 +83,13 @@ class AppServiceProvider extends ServiceProvider
 
         // API v2 : le mot de passe du compte, par adresse et par IP.
         RateLimiter::for('vault-login', function (Request $request) {
-            $email = is_string($request->input('email')) ? mb_strtolower(trim($request->input('email'))) : '';
+            $email = self::normaliserEmail($request->input('email'));
 
-            return [Limit::perMinute(5)->by('vault-login:'.$email.'|'.$request->ip()), Limit::perMinute(30)->by('vault-login-ip:'.$request->ip())];
+            return [
+                Limit::perMinute(5)->by('vault-login:'.$email.'|'.$request->ip()),
+                Limit::perMinute(30)->by('vault-login-ip:'.$request->ip()),
+                ...self::limitesHorairesParCompte($email, $request),
+            ];
         });
 
         // Preuve du master password : chaque essai raté est une tentative en ligne sur le master password.
@@ -90,10 +99,36 @@ class AppServiceProvider extends ServiceProvider
             return [Limit::perMinute(5)->by($cle), Limit::perHour(30)->by($cle.'|h')];
         });
 
+        // Comptes antérieurs à la bascule : envoi du code de confirmation par courriel.
+        RateLimiter::for('ancien-coffre-code', function (Request $request) {
+            $cle = 'ancien-coffre-code:'.($request->user()?->id ?? $request->ip());
+
+            return [Limit::perMinute(2)->by($cle), Limit::perHour(6)->by($cle.'|h')];
+        });
+
         RateLimiter::for('mfa', function (Request $request) {
             $cle = ($request->user()?->id ?? 'invite').'|'.$request->ip();
 
             return Limit::perMinute(5)->by($cle);
         });
+    }
+
+    /**
+     * Essais lents ou répartis sur plusieurs adresses IP. Le plafond par compte est dix fois
+     * celui d'une adresse IP : une seule machine ne peut pas bloquer la connexion de quelqu'un.
+     *
+     * @return array<int, Limit>
+     */
+    private static function limitesHorairesParCompte(string $compte, Request $request): array
+    {
+        return [
+            Limit::perHour(20)->by('compte-ip-heure:'.$compte.'|'.$request->ip()),
+            Limit::perHour(200)->by('compte-heure:'.$compte),
+        ];
+    }
+
+    private static function normaliserEmail(mixed $email): string
+    {
+        return is_string($email) ? mb_strtolower(trim($email)) : '';
     }
 }

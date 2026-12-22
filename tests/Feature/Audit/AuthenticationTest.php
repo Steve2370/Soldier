@@ -55,6 +55,45 @@ class AuthenticationTest extends LegacySchemaAuditTestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_password_attempts_stay_limited_when_the_body_carries_another_email(): void
+    {
+        [$user] = $this->registeredUser();
+        $this->withSession(['login_email' => $user->email]);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/connexion/password', ['password' => "faux-$i", 'email' => "autre-$i@example.test"])->assertSessionHasErrors('password');
+        }
+        $this->post('/connexion/password', ['password' => self::PASSWORD, 'email' => 'encore@example.test'])->assertStatus(429);
+        $this->post('/connexion/password', ['password' => self::PASSWORD, 'email' => ['tableau']])->assertStatus(429);
+        $this->assertGuest();
+    }
+
+    public function test_slow_password_attempts_are_limited_per_hour(): void
+    {
+        [$user] = $this->registeredUser();
+        $this->withSession(['login_email' => $user->email]);
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/connexion/password', ['password' => "faux-$i"])->assertSessionHasErrors('password');
+            $this->travel(61)->seconds();
+        }
+        $this->post('/connexion/password', ['password' => self::PASSWORD])->assertStatus(429);
+        // Une autre adresse IP n'est pas bloquée par la première.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->post('/connexion/password', ['password' => self::PASSWORD])->assertRedirect(route('coffre.deverrouiller'));
+    }
+
+    public function test_attempts_spread_over_many_addresses_are_limited_per_account(): void
+    {
+        [$user] = $this->registeredUser();
+        $this->withSession(['login_email' => $user->email]);
+        for ($i = 0; $i < 200; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.'.intdiv($i, 4)])
+                ->post('/connexion/password', ['password' => "faux-$i"])->assertSessionHasErrors('password');
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->post('/connexion/password', ['password' => self::PASSWORD])->assertStatus(429);
+        $this->assertGuest();
+    }
+
     public function test_notification_outage_does_not_break_successful_login(): void
     {
         [$user] = $this->registeredUser();

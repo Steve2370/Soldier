@@ -12,6 +12,8 @@ import { MIN_MASTER_LENGTH, strength } from './strength'
 
 interface KdfResponse {
     nouveau: boolean
+    /** Compte antérieur à la bascule : un code reçu par courriel est exigé une fois. */
+    confirmation_requise?: boolean
     kdf_salt?: string
     kdf_params?: unknown
     cles?: AccountKeyMaterial
@@ -28,6 +30,9 @@ function sameOrigin(url: string): boolean {
 export function deverrouiller(options: { nouveau: boolean; retour: string | null }) {
     return {
         nouveau: options.nouveau,
+        codeRequis: false,
+        code: '',
+        info: '',
         password: '',
         confirmation: '',
         show: false,
@@ -52,6 +57,10 @@ export function deverrouiller(options: { nouveau: boolean; retour: string | null
         async soumettre(): Promise<void> {
             if (this.busy) return
             this.erreur = ''
+            if (this.codeRequis) {
+                await this.confirmerCode()
+                return
+            }
             if (this.nouveau) {
                 if (this.password.length < MIN_MASTER_LENGTH) {
                     this.erreur = `Le master password doit contenir au moins ${MIN_MASTER_LENGTH} caractères.`
@@ -68,32 +77,85 @@ export function deverrouiller(options: { nouveau: boolean; retour: string | null
             this.busy = true
             try {
                 const redirect = this.nouveau ? await this.creer() : await this.ouvrir()
+                if (redirect === null) {
+                    this.busy = false
+                    this.etape = ''
+                    return
+                }
                 this.password = ''
                 this.confirmation = ''
                 window.location.assign(redirect)
             } catch (error) {
-                this.busy = false
-                this.etape = ''
-                if (error instanceof WrongMasterPasswordError || (error instanceof HttpError && error.data.error === 'master_password_incorrect')) {
-                    this.erreur = 'Master password incorrect.'
-                } else if (error instanceof HttpError && error.status === 429) {
-                    this.erreur = 'Trop d’essais. Patientez une minute avant de réessayer.'
-                } else if (error instanceof HttpError && (error.status === 401 || error.status === 419)) {
-                    window.location.assign('/connexion')
-                } else if (error instanceof HttpError) {
-                    this.erreur = error.firstMessage()
-                } else {
-                    this.erreur = 'Impossible d’ouvrir le coffre dans ce navigateur. Vérifiez qu’il est à jour.'
-                }
+                this.echec(error)
             }
         },
 
-        async ouvrir(): Promise<string> {
+        echec(error: unknown): void {
+            this.busy = false
+            this.etape = ''
+            if (error instanceof WrongMasterPasswordError || (error instanceof HttpError && error.data.error === 'master_password_incorrect')) {
+                this.erreur = 'Master password incorrect.'
+            } else if (error instanceof HttpError && error.status === 429) {
+                this.erreur = 'Trop d’essais. Patientez avant de réessayer.'
+            } else if (error instanceof HttpError && (error.status === 401 || error.status === 419)) {
+                window.location.assign('/connexion')
+            } else if (error instanceof HttpError) {
+                this.erreur = error.firstMessage()
+            } else {
+                this.erreur = 'Impossible d’ouvrir le coffre dans ce navigateur. Vérifiez qu’il est à jour.'
+            }
+        },
+
+        async envoyerCode(): Promise<void> {
+            this.codeRequis = true
+            this.erreur = ''
+            this.info = ''
+            this.code = ''
+            this.busy = true
+            this.etape = 'Envoi du code…'
+            try {
+                await post('/coffre/ancien/code')
+                this.busy = false
+                this.etape = ''
+                this.info = 'Code envoyé. Vérifiez aussi vos courriels indésirables.'
+            } catch (error) {
+                this.echec(error)
+            }
+        },
+
+        async confirmerCode(): Promise<void> {
+            const code = this.code.replace(/\s/g, '')
+            if (!/^\d{6}$/.test(code)) {
+                this.erreur = 'Entrez les 6 chiffres reçus par courriel.'
+                return
+            }
+            this.busy = true
+            this.etape = 'Vérification…'
+            try {
+                await post('/coffre/ancien/confirmer', { code })
+            } catch (error) {
+                this.echec(error)
+                return
+            }
+            this.busy = false
+            this.etape = ''
+            this.info = ''
+            this.codeRequis = false
+            // Le master password saisi avant le code est toujours là : on continue sans le redemander.
+            await this.soumettre()
+        },
+
+        /** Adresse suivante, ou null si un code envoyé par courriel est d’abord nécessaire. */
+        async ouvrir(): Promise<string | null> {
             this.etape = 'Préparation…'
             const kdf = await post<KdfResponse>('/coffre/kdf')
             if (kdf.nouveau) {
                 this.nouveau = true
                 throw new HttpError(409, { message: 'Choisissez d’abord votre master password.' })
+            }
+            if (kdf.confirmation_requise) {
+                await this.envoyerCode()
+                return null
             }
             this.etape = 'Dérivation de la clé (Argon2id)…'
             const secrets = await deriveMasterSecrets(String(kdf.kdf_salt), kdf.kdf_params, this.password)

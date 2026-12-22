@@ -7,7 +7,9 @@ use App\Services\Billing\Contracts\FamilyBillingGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Stripe\ErrorObject;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Subscription;
 
 final class CashierFamilyBillingGateway implements FamilyBillingGateway
 {
@@ -43,6 +45,41 @@ final class CashierFamilyBillingGateway implements FamilyBillingGateway
             Log::warning('Stripe portal unavailable', ['exception_type' => $exception::class]);
             $this->unavailable();
         }
+    }
+
+    public function cancelAll(User $user): int
+    {
+        $subscriptions = $user->subscriptions()
+            ->whereNotIn('stripe_status', [Subscription::STATUS_CANCELED, Subscription::STATUS_INCOMPLETE_EXPIRED])
+            ->get();
+        if ($subscriptions->isEmpty()) {
+            return 0;
+        }
+        if (! config('cashier.secret')) {
+            $this->cancellationFailed();
+        }
+
+        foreach ($subscriptions as $subscription) {
+            try {
+                $subscription->cancelNow();
+            } catch (ApiErrorException $exception) {
+                // Déjà résilié ou expiré chez Stripe (webhook manqué) : plus rien n'est facturé.
+                if ($exception->getStripeCode() === ErrorObject::CODE_RESOURCE_MISSING) {
+                    $subscription->markAsCanceled();
+
+                    continue;
+                }
+                Log::warning('Stripe cancellation unavailable', ['exception_type' => $exception::class]);
+                $this->cancellationFailed();
+            }
+        }
+
+        return $subscriptions->count();
+    }
+
+    private function cancellationFailed(): never
+    {
+        throw ValidationException::withMessages(['billing' => 'Votre abonnement n’a pas pu être résilié : votre compte n’a pas été supprimé. Réessayez plus tard ou contactez le support.']);
     }
 
     private function unavailable(): never

@@ -84,6 +84,6 @@ class SessionHelper
     public static function effacer(): void
     {
         self::effacerMfaPendante();
-        session()->forget(['totp_secret_pending', 'codes_recuperation_afficher', self::MFA_VERIFIE, 'zk.preuve']);
+        session()->forget(['totp_secret_pending', 'codes_recuperation_afficher', self::MFA_VERIFIE, 'zk.preuve', 'zk.ancien_code', 'zk.ancien_confirme']);
     }
 }

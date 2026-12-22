@@ -10,6 +10,7 @@ use App\Services\Auth\ExtensionHandoffService;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
 use App\Services\Vault\AccountKeys;
+use App\Services\Vault\LegacyVaultConfirmation;
 use App\Services\Vault\VaultSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,10 @@ use Illuminate\View\View;
  *  3. POST /coffre/deverrouiller → le serveur vérifie le jeton et renvoie le
  *     matériel chiffré ; le navigateur l'ouvre et garde des clés non exportables.
  *
+ * Un compte antérieur à la bascule n'a pas encore de jeton enregistré : le premier jeton
+ * reçu fait foi. Il n'est donc accepté qu'après un code envoyé par courriel
+ * (LegacyVaultConfirmation), sinon le mot de passe du compte suffirait à s'approprier le coffre.
+ *
  * Un compte sans clés (nouvel utilisateur OAuth) crée son master password ici :
  * le navigateur génère toutes les clés et n'envoie que des données chiffrées.
  */
@@ -35,6 +40,7 @@ final class UnlockController extends Controller
         private readonly AccountKeys $accounts,
         private readonly ExtensionHandoffService $handoff,
         private readonly MailDeliveryInterface $mail,
+        private readonly LegacyVaultConfirmation $legacy,
     ) {}
 
     public function show(Request $request): View
@@ -57,17 +63,50 @@ final class UnlockController extends Controller
             return response()->json(['nouveau' => true]);
         }
 
-        $legacy = ! is_string($keys->master_auth_hash) || $keys->master_auth_hash === '';
+        $legacy = $this->legacy->concerns($keys);
+        if ($legacy && ! $this->legacy->isConfirmed($user)) {
+            return response()->json(['nouveau' => false, 'confirmation_requise' => true])
+                ->withHeaders(['Cache-Control' => 'no-store']);
+        }
 
         return response()->json(array_filter([
             'nouveau' => false,
             'kdf_salt' => $keys->kdf_salt,
             'kdf_params' => $keys->kdf_params,
             // Compte créé avant la bascule : aucun jeton à comparer. Le matériel reste
-            // chiffré par la clé maîtresse ; le navigateur vérifie le master password
-            // localement avant d'enregistrer son premier jeton.
+            // chiffré par la clé maîtresse et n'est remis qu'après le code reçu par courriel ;
+            // le navigateur vérifie le master password localement avant d'enregistrer son premier jeton.
             'cles' => $legacy ? $this->accounts->material($keys) : null,
         ], fn ($v) => $v !== null))->withHeaders(['Cache-Control' => 'no-store']);
+    }
+
+    /** Compte antérieur à la bascule : envoie le code qui autorise l'enregistrement du premier jeton. */
+    public function sendLegacyCode(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->legacy->concerns($user->clesUser()->first())) {
+            return response()->json(['error' => 'confirmation_inutile'], 409);
+        }
+        if (! $this->legacy->send($user)) {
+            return response()->json(['error' => 'courriel_indisponible', 'message' => 'Le code n’a pas pu être envoyé. Réessayez plus tard.'], 503);
+        }
+
+        return response()->json(['envoye' => true]);
+    }
+
+    public function confirmLegacyCode(Request $request): JsonResponse
+    {
+        $request->validate(['code' => ['required', 'string', 'digits:6']]);
+        /** @var User $user */
+        $user = $request->user();
+        if (! $this->legacy->confirm($user, (string) $request->input('code'))) {
+            ActivityLogService::log('zk_confirmation_echec', 'Code de confirmation du coffre refusé', $user->id);
+
+            return response()->json(['error' => 'code_incorrect', 'message' => 'Code incorrect ou expiré.'], 422);
+        }
+
+        return response()->json(['confirme' => true]);
     }
 
     public function unlock(Request $request): JsonResponse
@@ -81,10 +120,18 @@ final class UnlockController extends Controller
         }
         $token = (string) $request->input('auth_token');
 
-        $legacy = ! is_string($keys->master_auth_hash) || $keys->master_auth_hash === '';
-        if ($legacy && $this->accounts->claimAuthHash($keys, $token)) {
+        if ($this->legacy->concerns($keys)) {
+            if (! $this->legacy->isConfirmed($user)) {
+                return response()->json([
+                    'error' => 'confirmation_requise',
+                    'message' => 'Confirmez d’abord avec le code envoyé par courriel.',
+                ], 409);
+            }
+            if ($this->accounts->claimAuthHash($keys, $token)) {
+                ActivityLogService::log('zk_jeton_enregistre', 'Premier déverrouillage zero-knowledge', $user->id);
+            }
+            $this->legacy->forget();
             $keys->refresh();
-            ActivityLogService::log('zk_jeton_enregistre', 'Premier déverrouillage zero-knowledge', $user->id);
         }
 
         if (! $this->vault->prove($user->fresh(), $token)) {

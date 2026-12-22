@@ -35,7 +35,7 @@
                 </div>
 
                 <form @submit.prevent="soumettre()" novalidate>
-                    <div class="s-keybox" style="margin-bottom: 18px;">
+                    <div class="s-keybox" style="margin-bottom: 18px;" x-show="!codeRequis">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px;">
                             <label for="master_password" style="margin-bottom: 0; color: var(--neon-soft);">Master Password</label>
                             <span class="s-tag" style="font-size: 10px; color: var(--neon-soft);">Reste sur cet appareil</span>
@@ -70,13 +70,28 @@
                                    placeholder="••••••••" autocomplete="new-password" x-model="confirmation" :disabled="busy">
                         </div>
 
-                        <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="margin-top: 10px;"></p>
-                        <p class="s-mono" x-show="busy" x-cloak x-text="etape" style="font-size: 0.75rem; color: var(--neon-soft); margin-top: 10px;"></p>
                     </div>
+
+                    {{-- Compte créé avant le chiffrement dans le navigateur : confirmation par courriel, une seule fois. --}}
+                    <div class="s-keybox" style="margin-bottom: 18px;" x-show="codeRequis" x-cloak>
+                        <label for="code_confirmation" style="color: var(--neon-soft);">Code reçu par courriel</label>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; line-height: 1.6; margin-bottom: 10px;">
+                            Votre compte date d'avant le chiffrement dans le navigateur. Pour protéger votre coffre, confirmez une seule fois que l'adresse {{ auth()->user()->email }} est bien la vôtre.
+                        </p>
+                        <input type="text" id="code_confirmation" class="input" inputmode="numeric" maxlength="7"
+                               placeholder="000000" autocomplete="one-time-code" x-model="code" :disabled="busy"
+                               x-effect="codeRequis && !busy && $nextTick(() => $el.focus())">
+                        <p role="status" x-show="info" x-text="info" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 10px;"></p>
+                        <button type="button" @click="envoyerCode()" :disabled="busy"
+                                style="background: none; border: none; padding: 8px 0 0; color: var(--neon-soft); font-size: 0.8rem; cursor: pointer;">Renvoyer un code</button>
+                    </div>
+
+                    <p class="error-msg" role="alert" x-show="erreur" x-cloak x-text="erreur" style="margin-bottom: 14px;"></p>
+                    <p class="s-mono" x-show="busy" x-cloak x-text="etape" style="font-size: 0.75rem; color: var(--neon-soft); margin-bottom: 14px;"></p>
 
                     <button type="submit" class="btn-primary" style="width: 100%; min-height: 50px;" :disabled="busy">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span x-text="nouveau ? 'Créer mon coffre' : 'Déverrouiller'">{{ $nouveau ? 'Créer mon coffre' : 'Déverrouiller' }}</span>
+                        <span x-text="codeRequis ? 'Confirmer le code' : (nouveau ? 'Créer mon coffre' : 'Déverrouiller')">{{ $nouveau ? 'Créer mon coffre' : 'Déverrouiller' }}</span>
                     </button>
                 </form>
 
