@@ -261,11 +261,15 @@ test('admin grants and revokes complimentary access, confirms deletion, and enfo
     await page.setViewportSize({ width: 1440, height: 1000 });
     assert.equal((await page.request.get(origin + '/admin', { headers: { Accept: 'application/json' } })).status(), 403);
     const target = JSON.parse(execFileSync('php', ['tests/Browser/prepare.php', 'admin'], { cwd: root, env, encoding: 'utf8' }));
+    // Anciens favoris : l'onglet mène à la nouvelle liste, puis à la fiche du compte.
     await page.goto(origin + '/admin?tab=users');
+    await page.waitForURL('**/admin/utilisateurs');
     await page.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, 'admin-desktop.png'), fullPage: true });
-    const row = () => page.locator('tr').filter({ has: page.getByText(target.email, { exact: true }) });
+    const listed = () => page.locator('tr').filter({ has: page.getByText(target.email, { exact: true }) });
+    await listed().getByRole('link').click();
+    await page.waitForURL(`**/admin/utilisateurs/${target.id}`);
+    const row = () => page.locator('.adm');
     await row().getByRole('button', { name: 'Offrir le forfait Famille', exact: true }).click();
-    await page.waitForURL('**/admin?tab=users');
     await row().getByText('Famille offert', { exact: true }).waitFor();
     await row().locator('summary').filter({ hasText: 'Retirer l’accès offert' }).click();
     await row().locator('[name=confirmation]').check();
@@ -283,14 +287,48 @@ test('admin grants and revokes complimentary access, confirms deletion, and enfo
     await row().locator('[name=confirmation_email]').fill('wrong@example.test');
     await row().getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
     await page.getByRole('alert').filter({ hasText: 'L’adresse de confirmation' }).waitFor();
-    assert.equal(await row().count(), 1);
+    assert.equal(new URL(page.url()).pathname, `/admin/utilisateurs/${target.id}`);
     await row().locator('summary').filter({ hasText: 'Supprimer le compte' }).click();
     await row().locator('[name=confirmation_email]').fill(target.email);
     await row().getByRole('button', { name: 'Supprimer définitivement', exact: true }).click();
     await page.locator('.toast-title').filter({ hasText: 'Utilisateur supprimé' }).waitFor();
-    assert.equal(await row().count(), 0);
-    const selfRow = page.locator('tr').filter({ has: page.getByText('browser@example.test', { exact: true }) });
-    assert.equal(await selfRow.locator('summary').filter({ hasText: 'Supprimer le compte' }).count(), 0);
+    await page.waitForURL('**/admin/utilisateurs');
+    assert.equal(await listed().count(), 0);
+    await page.locator('tr').filter({ has: page.getByText('browser@example.test', { exact: true }) }).getByRole('link').click();
+    await page.getByText('Votre propre compte ne peut pas être supprimé ici.').waitFor();
+    assert.equal(await page.locator('summary').filter({ hasText: 'Supprimer le compte' }).count(), 0);
+    assert.deepEqual(errors, []);
+});
+
+test('admin charts, light theme and every dashboard page work without console errors', async () => {
+    const problems = [];
+    const watch = message => { if (['error', 'warning'].includes(message.type()) && !/404/.test(message.text())) problems.push(`${page.url()} ${message.text()}`); };
+    page.on('console', watch);
+    for (const path of ['en-direct', 'audience', 'coffres', 'finances', 'export', 'connexions', 'logs', 'familles', 'courriels']) {
+        assert.equal((await page.goto(`${origin}/admin/${path}`)).status(), 200, path);
+    }
+    await page.goto(origin + '/admin');
+    const plot = page.locator('[data-chart-plot]').first();
+    await plot.locator('svg path.line').waitFor({ state: 'attached' });
+    await plot.focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.match(await page.locator('.adm-tip').textContent(), /Visiteurs : \d/);
+    await page.locator('[data-chart-select]').selectOption('Inscriptions');
+    await page.locator('.adm-data summary').click();
+    assert.equal(await page.locator('[data-chart-table] tr').count(), 31);
+    assert.match(await page.locator('[data-chart-table]').textContent(), /Inscriptions/);
+
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const dark = await background();
+    await page.getByRole('button', { name: 'Thème clair' }).click();
+    const light = await background();
+    assert.notEqual(light, dark);
+    await page.reload();
+    assert.equal(await background(), light, 'The choice must survive a reload');
+    await page.getByRole('button', { name: 'Thème clair' }).click();
+    assert.equal(await background(), dark);
+    page.off('console', watch);
+    assert.deepEqual(problems, []);
     assert.deepEqual(errors, []);
 });
 
@@ -308,8 +346,10 @@ test('payment pages handle missing Stripe config honestly and expose a safe coff
 });
 
 test('complimentary owner can create a family and the admin user table remains usable on mobile', async () => {
-    await page.goto(origin + '/admin?tab=users');
-    const selfRow = page.locator('tr').filter({ has: page.getByText('browser@example.test', { exact: true }) });
+    const listed = () => page.locator('tr').filter({ has: page.getByText('browser@example.test', { exact: true }) });
+    const selfRow = page.locator('.adm');
+    await page.goto(origin + '/admin/utilisateurs');
+    await listed().getByRole('link').click();
     await selfRow.getByRole('button', { name: 'Offrir le forfait Famille', exact: true }).click();
     await selfRow.getByText('Famille offert', { exact: true }).waitFor();
     await page.goto(origin + '/famille');
@@ -321,9 +361,12 @@ test('complimentary owner can create a family and the admin user table remains u
     await page.locator('input[placeholder="Inviter par email..."]:visible').first().waitFor();
     assert.equal(await page.locator('input[placeholder="Inviter par email..."]:visible').count(), 1);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(origin + '/admin?tab=users');
-    await selfRow.getByText('Famille offert', { exact: true }).waitFor();
+    await page.goto(origin + '/admin/utilisateurs');
+    await listed().getByText('Famille offert', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: join(env.SOLDIER_E2E_DIRECTORY, 'admin-mobile.png'), fullPage: true });
+    await listed().getByRole('link').click();
+    await selfRow.getByText('Famille offert', { exact: true }).waitFor();
     await selfRow.locator('summary').filter({ hasText: 'Retirer l’accès offert' }).click();
     await selfRow.locator('[name=confirmation]').check();
     await selfRow.getByRole('button', { name: 'Retirer l’accès offert', exact: true }).click();

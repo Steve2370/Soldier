@@ -63,7 +63,10 @@ class HttpSurfaceTest extends LegacySchemaAuditTestCase
 
     public static function administratorPages(): array
     {
-        return [['/admin'], ['/admin/logs'], ['/admin/logs/export']];
+        return array_map(fn (string $page) => [$page], [
+            '/admin', '/admin/en-direct', '/admin/audience', '/admin/coffres', '/admin/finances', '/admin/export', '/admin/export/excel',
+            '/admin/connexions', '/admin/logs', '/admin/logs/export', '/admin/utilisateurs', '/admin/utilisateurs/1', '/admin/familles', '/admin/courriels',
+        ]);
     }
 
     #[DataProvider('administratorPages')]

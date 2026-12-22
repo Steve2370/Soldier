@@ -207,15 +207,25 @@
                 <td><span class="badge server">Serveur</span></td>
             </tr>
             <tr>
-                <td>Données de navigation</td>
-                <td><strong style="color:var(--teal)">Non collectées</strong></td>
-                <td><span class="badge never">Jamais</span></td>
+                <td>Dernier passage</td>
+                <td>Date et heure de votre dernière visite avec votre compte</td>
+                <td><span class="badge server">Serveur</span></td>
+            </tr>
+            <tr>
+                <td>Paiements du forfait Famille</td>
+                <td>Montant, date et état. Jamais votre carte, que seul Stripe reçoit</td>
+                <td><span class="badge server">Serveur</span></td>
+            </tr>
+            <tr>
+                <td>Statistiques de visite</td>
+                <td>Anonymes : page, site d'origine, pays, type d'appareil. Ni cookie, ni IP, ni compte</td>
+                <td><span class="badge server">Serveur</span></td>
             </tr>
             </tbody>
         </table>
 
         <div class="highlight gold">
-            <p><span class="highlight-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>Soldier ne collecte <strong>aucune donnée analytique</strong>, n'utilise <strong>aucun tracker</strong> (Google Analytics, Hotjar, etc.) et ne revend <strong>aucune donnée</strong> à des tiers.</p>
+            <p><span class="highlight-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>Soldier compte lui-même ses visites, <strong>de façon anonyme</strong> : l'identifiant d'un visiteur change chaque jour et ne permet pas de le retrouver. Si votre navigateur demande à ne pas être suivi (Do Not Track ou Global Privacy Control), votre visite n'est pas comptée. Soldier n'utilise <strong>aucun tracker</strong> (Google Analytics, Hotjar, etc.) et ne revend <strong>aucune donnée</strong> à des tiers.</p>
         </div>
     </div>
 
@@ -307,6 +317,8 @@
             <li>Toutes les entrées du coffre sont supprimées immédiatement.</li>
             <li>Votre adresse e-mail est supprimée dans un délai de 30 jours.</li>
             <li>Les logs d'accès sont conservés 90 jours maximum puis supprimés automatiquement.</li>
+            <li>Les paiements sont détachés de votre compte : il ne reste que le montant, la date et une référence Stripe.</li>
+            <li>Les statistiques de visite anonymes sont conservées 25 mois.</li>
         </ul>
     </div>
 

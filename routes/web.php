@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\DirectoryController;
+use App\Http\Controllers\Admin\ExportController;
+use App\Http\Controllers\Admin\InsightsController;
+use App\Http\Controllers\Admin\JournalController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminFamilyGrantController;
 use App\Http\Controllers\AuthController;
@@ -147,9 +151,25 @@ Route::middleware(['auth', 'verified', 'vault.unlocked'])->group(function () {
 });
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [AdminController::class, 'index'])->name('index');
-    Route::get('/logs', [AdminController::class, 'logs'])->name('logs');
-    Route::get('/logs/export', [AdminController::class, 'exportLogs'])->name('logs.export');
+    // Analyse
+    Route::get('/', [InsightsController::class, 'overview'])->name('index');
+    Route::get('/en-direct', [InsightsController::class, 'live'])->name('live');
+    Route::get('/audience', [InsightsController::class, 'audience'])->name('audience');
+    Route::get('/coffres', [InsightsController::class, 'vaults'])->name('vaults');
+    Route::get('/finances', [InsightsController::class, 'finances'])->name('finances');
+    Route::view('/export', 'admin.export')->name('export');
+    Route::get('/export/excel', ExportController::class)->middleware('throttle:10,1,admin-export')->name('export.excel');
+
+    // Sécurité
+    Route::get('/connexions', [InsightsController::class, 'logins'])->name('logins');
+    Route::get('/logs', [JournalController::class, 'index'])->name('logs');
+    Route::get('/logs/export', [JournalController::class, 'export'])->name('logs.export');
+
+    // Gestion
+    Route::get('/utilisateurs', [DirectoryController::class, 'users'])->name('users');
+    Route::get('/utilisateurs/{user}', [DirectoryController::class, 'user'])->whereNumber('user')->name('users.show');
+    Route::get('/familles', [DirectoryController::class, 'families'])->name('families');
+    Route::get('/courriels', [DirectoryController::class, 'emails'])->name('emails');
     Route::delete('/users/{user}', [AdminController::class, 'supprimerUser'])->name('users.supprimer');
     Route::delete('/users/{user}/sessions', [AdminController::class, 'deconnecterUser'])->name('users.sessions.fermer');
     Route::put('/users/{user}/family-grant', [AdminFamilyGrantController::class, 'store'])->name('users.family-grant.store');

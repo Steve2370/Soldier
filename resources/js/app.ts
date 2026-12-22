@@ -1,7 +1,6 @@
 // Version d'Alpine sans évaluation de code (eval) : la CSP n'autorise que nos fichiers.
 import Alpine from '@alpinejs/csp'
 import { showToast } from './toast'
-import { adminDashboard } from './pages/admin'
 import { dashboard } from './pages/dashboard'
 import { afficherService } from './pages/afficher'
 import { modifierService } from './pages/modifier'
@@ -47,7 +46,6 @@ Alpine.data('iconesSites', iconesSites)
 Alpine.data('generateur', generateur)
 Alpine.data('settings', settings)
 Alpine.data('avatarUpload', avatarUpload)
-Alpine.data('adminDashboard', withProps(adminDashboard))
 
 window.addEventListener('toast', (e: Event) => {
     const detail = (e as CustomEvent).detail

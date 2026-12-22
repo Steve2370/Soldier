@@ -2,6 +2,7 @@
 
 use App\Models\ActivityLog;
 use App\Models\ElementCoffre;
+use App\Models\SiteVisit;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,7 +17,11 @@ Schedule::command('model:prune', ['--model' => [
     User::class,
     ElementCoffre::class,
     ActivityLog::class,
+    SiteVisit::class,
 ]])->daily();
+
+// DB-IP publie sa base au début du mois.
+Schedule::command('soldier:mettre-a-jour-pays')->monthlyOn(3, '04:20');
 
 // Avant le déploiement de l'étape 3 (zero-knowledge) : ce qui sera migré ou à surveiller.
 Artisan::command('soldier:zk-etat', function () {

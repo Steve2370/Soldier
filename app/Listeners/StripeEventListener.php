@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Models\FamilyGroup;
 use App\Models\User;
+use App\Services\Billing\StripePaymentRecorder;
 use App\Services\Famille\FamilyAccessRevocationService;
 use App\Services\Logs\ActivityLogService;
 use Illuminate\Support\Facades\DB;
@@ -11,13 +12,20 @@ use Laravel\Cashier\Events\WebhookReceived;
 
 final readonly class StripeEventListener
 {
-    public function __construct(private FamilyAccessRevocationService $revocation) {}
+    public function __construct(
+        private FamilyAccessRevocationService $revocation,
+        private StripePaymentRecorder $payments,
+    ) {}
 
     public function handle(WebhookReceived $event): void
     {
         $type = $event->payload['type'] ?? null;
         $subscription = $event->payload['data']['object'] ?? [];
         $status = $subscription['status'] ?? null;
+        if (is_string($type) && is_array($subscription)) {
+            // Une statistique manquée ne doit jamais empêcher de retirer un accès ci-dessous.
+            rescue(fn () => $this->payments->fromEvent($type, $subscription, $event->payload['created'] ?? null));
+        }
         if ($type !== 'customer.subscription.deleted'
             && ! ($type === 'customer.subscription.updated'
                 && in_array($status, ['canceled', 'unpaid', 'past_due', 'incomplete_expired'], true))) {

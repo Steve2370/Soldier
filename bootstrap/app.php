@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureVaultProof;
 use App\Http\Middleware\HasFamilySubscription;
 use App\Http\Middleware\IsAdmin;
+use App\Http\Middleware\RecordSiteVisit;
 use App\Http\Middleware\SecurityHeaders;
 use App\Services\Logs\RefusedRequestLog;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [RecordSiteVisit::class]);
+        // Choix du thème, écrit par le navigateur (resources/js/admin/theme.ts) : ni secret, ni identifiant.
+        $middleware->encryptCookies(except: ['soldier-theme']);
         $middleware->redirectGuestsTo(fn () => route('connexion'));
         $middleware->alias([
             'abilities' => CheckAbilities::class,
