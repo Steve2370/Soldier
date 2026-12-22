@@ -6,12 +6,11 @@ use App\Helpers\SessionHelper;
 use App\Http\Controllers\Vault\UnlockController;
 use App\Http\Requests\Auth\ConnexionRequest;
 use App\Http\Requests\Auth\InscriptionRequest;
-use App\Mail\NouvelleConnexionMail;
 use App\Models\User;
 use App\Services\Auth\AccountEmailResolver;
 use App\Services\Auth\Contracts\UserRegistrationNotificationInterface;
 use App\Services\Auth\ExtensionHandoffService;
-use App\Services\Auth\KnownDeviceService;
+use App\Services\Auth\LoginAlertService;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\UnverifiedAccountRelease;
@@ -47,7 +46,7 @@ class AuthController extends Controller
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly VaultSession $vault,
         private readonly UnverifiedAccountRelease $squattedAccounts,
-        private readonly KnownDeviceService $devices,
+        private readonly LoginAlertService $loginAlert,
     ) {}
 
     public function showInscription(): View|RedirectResponse
@@ -75,7 +74,7 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $this->vault->grant($user);
-        $this->devices->remember($user);
+        $this->loginAlert->registered($user);
 
         $notificationEnvoyee = $this->registrationNotifications->envoyer($user);
         ActivityLogService::log('inscription', 'Nouveau compte créé', $user->id);
@@ -147,7 +146,7 @@ class AuthController extends Controller
         Auth::login($candidate, $request->boolean('remember'));
         $request->session()->regenerate();
         ActivityLogService::log('connexion', 'Connexion par email/mot de passe', $candidate->id);
-        $this->notifierConnexion($request, $candidate);
+        $this->loginAlert->connected($request, $candidate);
 
         return $this->versCoffre($request, $candidate);
     }
@@ -206,9 +205,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         SessionHelper::marquerMfaVerifie();
         ActivityLogService::log('connexion_mfa', 'Connexion avec MFA validé', $userId, ['via' => $via]);
-        if ($via === 'password') {
-            $this->notifierConnexion($request, $user);
-        }
+        $this->loginAlert->connected($request, $user);
 
         return $this->versCoffre($request, $user);
     }
@@ -324,6 +321,11 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         ActivityLogService::log('connexion_oauth', 'Connexion via '.ucfirst($provider), $user->id);
+        if ($user->wasRecentlyCreated) {
+            $this->loginAlert->registered($user);
+        } else {
+            $this->loginAlert->connected($request, $user);
+        }
 
         return $this->versCoffre($request, $user);
     }
@@ -347,19 +349,6 @@ class AuthController extends Controller
             'titre' => 'Connexion réussie',
             'message' => $user->clesUser ? "Bienvenue, {$user->name} ! Déverrouillez votre coffre." : "Bienvenue, {$user->name} ! Choisissez votre master password.",
         ]);
-    }
-
-    /** Alerte par courriel, uniquement si ce navigateur n'a encore jamais servi avec ce compte. */
-    private function notifierConnexion(Request $request, User $user): void
-    {
-        $connuOuAlerte = $this->devices->isKnown($request, $user) || $this->mailDelivery->send($user->email, new NouvelleConnexionMail(
-            $user, $request->ip(), $request->userAgent() ?? 'Appareil inconnu', now()->format('d/m/Y à H:i')
-        ));
-
-        // Alerte non partie : l'appareil reste inconnu, la prochaine connexion réessaiera.
-        if ($connuOuAlerte) {
-            $this->devices->remember($user);
-        }
     }
 
     private function redirectionExtension(Request $request, User $user): RedirectResponse
