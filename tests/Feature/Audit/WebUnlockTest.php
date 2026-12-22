@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Audit;
 
+use App\Mail\CodeCoffreAncienMail;
 use App\Models\CleUser;
 use App\Services\Crypto\MasterAuthToken;
+use Illuminate\Support\Facades\Mail;
 use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
 
@@ -69,8 +71,11 @@ class WebUnlockTest extends LegacySchemaAuditTestCase
     {
         [$user, $browser] = $this->registeredUser();
         CleUser::where('user_id', $user->id)->update(['master_auth_hash' => null]);
+        $this->actingAs($user);
+        $this->postJson('/coffre/ancien/code')->assertOk();
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertOk();
 
-        $kdf = $this->actingAs($user)->postJson('/coffre/kdf')->assertOk()->json();
+        $kdf = $this->postJson('/coffre/kdf')->assertOk()->json();
         self::assertArrayHasKey('cles', $kdf, 'Le navigateur vérifie le master password localement avant de déposer son jeton.');
         self::assertEquals($browser['upload']['cles']['verification_master_key'], $kdf['cles']['verification_master_key']);
 
@@ -81,6 +86,82 @@ class WebUnlockTest extends LegacySchemaAuditTestCase
         // Une fois enregistré, un autre jeton ne peut plus le remplacer.
         $this->postJson('/coffre/deverrouiller', ['auth_token' => BrowserClient::account('autre')['auth_token']])->assertUnprocessable();
         self::assertTrue(app(MasterAuthToken::class)->verify($user->clesUser()->sole(), $browser['auth_token']));
+    }
+
+    private function sentCode(): string
+    {
+        return Mail::sent(CodeCoffreAncienMail::class)->last()->code;
+    }
+
+    public function test_account_password_alone_cannot_take_over_an_account_created_before_the_switch(): void
+    {
+        [$user, $browser] = $this->registeredUser();
+        CleUser::where('user_id', $user->id)->update(['master_auth_hash' => null]);
+        $forged = base64_encode(random_bytes(32));
+
+        // Seul le mot de passe du compte est connu : ni matériel chiffré, ni enregistrement du jeton.
+        $this->actingAs($user)->postJson('/coffre/kdf')->assertOk()
+            ->assertExactJson(['nouveau' => false, 'confirmation_requise' => true]);
+        $this->postJson('/coffre/deverrouiller', ['auth_token' => $forged])
+            ->assertConflict()->assertJsonPath('error', 'confirmation_requise')->assertJsonMissingPath('cles');
+        $this->getJson('/coffre/donnees')->assertStatus(423);
+        self::assertNull($user->clesUser()->sole()->master_auth_hash);
+
+        // Le propriétaire, lui, reçoit le code et ouvre toujours son coffre.
+        $this->postJson('/coffre/ancien/code')->assertOk()->assertExactJson(['envoye' => true]);
+        Mail::assertSent(CodeCoffreAncienMail::class, fn ($mail) => $mail->hasTo($user->email));
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertOk();
+        $this->postJson('/coffre/deverrouiller', ['auth_token' => $browser['auth_token']])->assertOk();
+    }
+
+    public function test_confirmation_code_is_limited_expires_and_is_single_use(): void
+    {
+        [$user] = $this->registeredUser();
+        CleUser::where('user_id', $user->id)->update(['master_auth_hash' => null]);
+        $this->actingAs($user);
+        $this->postJson('/coffre/ancien/confirmer', ['code' => '123456'])->assertUnprocessable();
+
+        $this->postJson('/coffre/ancien/code')->assertOk();
+        $code = $this->sentCode();
+        $wrong = $code === '000000' ? '000001' : '000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/coffre/ancien/confirmer', ['code' => $wrong])->assertUnprocessable();
+        }
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $code])->assertUnprocessable();
+
+        $this->travel(2)->minutes();
+        $this->postJson('/coffre/ancien/code')->assertOk();
+        $this->travel(11)->minutes();
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertUnprocessable();
+
+        $this->postJson('/coffre/ancien/code')->assertOk();
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertOk();
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertUnprocessable();
+        // La confirmation elle-même expire.
+        $this->travel(11)->minutes();
+        $this->postJson('/coffre/kdf')->assertJsonPath('confirmation_requise', true);
+    }
+
+    public function test_confirmation_does_not_apply_to_another_account_or_to_a_registered_one(): void
+    {
+        [$first] = $this->registeredUser();
+        [$second] = $this->registeredUser();
+        CleUser::query()->update(['master_auth_hash' => null]);
+        $this->actingAs($first)->postJson('/coffre/ancien/code')->assertOk();
+        $this->postJson('/coffre/ancien/confirmer', ['code' => $this->sentCode()])->assertOk();
+        $this->actingAs($second)->postJson('/coffre/kdf')->assertJsonPath('confirmation_requise', true);
+
+        [$recent] = $this->registeredUser();
+        $this->actingAs($recent)->postJson('/coffre/ancien/code')->assertConflict();
+    }
+
+    public function test_mail_outage_is_reported_and_does_not_confirm_anything(): void
+    {
+        [$user] = $this->registeredUser();
+        CleUser::where('user_id', $user->id)->update(['master_auth_hash' => null]);
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Synthetic provider outage'));
+        $this->actingAs($user)->postJson('/coffre/ancien/code')->assertStatus(503)->assertJsonPath('error', 'courriel_indisponible');
+        $this->postJson('/coffre/kdf')->assertJsonPath('confirmation_requise', true);
     }
 
     public function test_unlock_requires_a_logged_in_account(): void

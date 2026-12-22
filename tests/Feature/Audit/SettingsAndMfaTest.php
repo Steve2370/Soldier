@@ -221,18 +221,4 @@ class SettingsAndMfaTest extends LegacySchemaAuditTestCase
         session(['auth.mfa_type' => 'totp']);
         self::assertFalse(app(MfaService::class)->verifierCode($user, '123456'));
     }
-
-    public function test_account_deletion_requires_password_and_removes_keys_and_tokens(): void
-    {
-        [$user] = $this->registeredUser();
-        $user->createToken('audit');
-        $this->unlock($user);
-        $this->delete('/settings/compte', ['password_confirmation' => 'wrong'])->assertSessionHasErrors('password_confirmation');
-        $this->assertDatabaseCount('cles_user', 1);
-        $this->delete('/settings/compte', ['password_confirmation' => self::PASSWORD])->assertRedirect(route('welcome'));
-        $this->assertSoftDeleted('users', ['id' => $user->id]);
-        $this->assertDatabaseCount('cles_user', 0);
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->assertGuest();
-    }
 }

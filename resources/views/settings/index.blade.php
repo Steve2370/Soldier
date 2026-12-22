@@ -447,13 +447,13 @@
                 </form>
             </div>
 
-            <div class="card" style="border-color: rgba(255,90,100,0.3); margin-bottom: 14px;" x-data="{ confirmer: false }">
+            <div class="card" style="border-color: rgba(255,90,100,0.3); margin-bottom: 14px;" x-data="{ confirmer: @js($errors->has('suppression')) }">
                 <h3 style="font-size: 0.9375rem; color: var(--danger); margin-bottom: 8px; display: flex; align-items: center; gap: 8px;">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                     Supprimer le compte
                 </h3>
                 <p style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
-                    Votre compte sera <strong style="color: var(--danger);">désactivé immédiatement</strong> et supprimé définitivement après <strong style="color: var(--danger);">30 jours</strong>. Pendant cette période, vos données sont conservées mais inaccessibles. Cette action ne peut pas être annulée.
+                    Votre compte sera <strong style="color: var(--danger);">désactivé immédiatement</strong> et supprimé définitivement après <strong style="color: var(--danger);">30 jours</strong>. Le contenu de vos coffres et vos clés sont effacés tout de suite, et un abonnement Famille en cours est résilié immédiatement, sans remboursement. Cette action ne peut pas être annulée.
                 </p>
 
                 <div x-show="!confirmer">
@@ -465,16 +465,17 @@
                 </div>
 
                 <div x-show="confirmer" x-transition>
-                    <form method="POST" action="{{ route('settings.compte.supprimer') }}">
+                    <form method="POST" action="{{ route('settings.compte.supprimer') }}" data-zk-proof>
                         @csrf @method('DELETE')
                         <div style="margin-bottom: 14px;">
-                            <label>Confirmez avec votre mot de passe</label>
+                            <label for="suppression_master">Confirmez avec votre master password</label>
                             <div style="position: relative;">
-                                <input type="password" name="password_confirmation"
-                                       class="input @error('password_confirmation') input-error @enderror"
-                                       placeholder="••••••••" style="padding-right: 44px;">
+                                {{-- Aucun attribut name : seul le jeton dérivé dans le navigateur est envoyé. --}}
+                                <input type="password" id="suppression_master" data-zk-master
+                                       class="input @error('suppression') input-error @enderror"
+                                       placeholder="Master password" autocomplete="off">
                             </div>
-                            @error('password_confirmation')<p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>@enderror
+                            @error('suppression')<p class="error-msg"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>{{ $message }}</p>@enderror
                         </div>
                         <div style="display: flex; gap: 8px;">
                             <button type="button" @click="confirmer = false" class="btn-secondary" style="font-size: 0.875rem;">Annuler</button>

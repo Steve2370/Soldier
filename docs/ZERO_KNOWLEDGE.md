@@ -95,6 +95,7 @@ Connexion : `/connexion` (courriel) → `/connexion/password` (mot de passe du *
 | Méthode | Route | Rôle |
 | --- | --- | --- |
 | POST | `/coffre/kdf` | sel et paramètres Argon2id (rien de chiffré) |
+| POST | `/coffre/ancien/code`, `/coffre/ancien/confirmer` | comptes sans `master_auth_hash` : code à 6 chiffres envoyé par courriel, exigé avant le premier jeton |
 | POST | `/coffre/deverrouiller` | `auth_token` → matériel chiffré du compte ; la session note seulement *que* la preuve a été faite (`zk.preuve`) |
 | POST | `/coffre/initialiser` | nouveau compte OAuth : clés générées par le navigateur |
 | POST | `/coffre/verrouiller` | oublie la preuve |
@@ -109,7 +110,7 @@ Les pages (`/dashboard`, `/services/{id}`, `/corbeille`, `/partage`, `/famille`�
 
 ### Comptes antérieurs à la bascule
 
-- **Jeton d'autorisation** : un compte sans `master_auth_hash` reçoit, avec le sel, son matériel chiffré. Le navigateur vérifie le master password localement (vérificateur), puis envoie son premier jeton, que le serveur enregistre une seule fois.
+- **Jeton d'autorisation** : un compte sans `master_auth_hash` n'a rien à quoi comparer le premier jeton reçu : quelqu'un qui connaîtrait seulement le mot de passe du compte pourrait enregistrer le sien, lire les données chiffrées et bloquer le propriétaire. Le serveur exige donc d'abord un code envoyé par courriel (10 minutes, 5 essais), une seule fois par compte ; sans lui, `/coffre/kdf` répond `confirmation_requise` et `/coffre/deverrouiller` répond 409. Le compte reçoit ensuite, avec le sel, son matériel chiffré. Le navigateur vérifie le master password localement (vérificateur), puis envoie son premier jeton, que le serveur enregistre une seule fois.
 - **Éléments v1** : au premier déverrouillage, le navigateur rechiffre chaque élément des coffres possédés avec une clé propre (`/coffre/migration`). Le nom et l'URL quittent alors le clair.
 - **Partages de coffre existants** : toujours lus (la DK reste chiffrée pour le destinataire) ; leur conversion en partages par élément arrive à l'étape 4.
 
@@ -128,7 +129,7 @@ Les pages (`/dashboard`, `/services/{id}`, `/corbeille`, `/partage`, `/famille`�
 
 ## Opérations sensibles
 
-Changement de master password et désactivation du MFA exigent le jeton d'autorisation dérivé de MK, vérifié par le serveur contre `master_auth_hash` (limité comme le déverrouillage). La suppression du compte demande le mot de passe du compte. Le serveur sait ainsi que l'utilisateur connaît le master password sans jamais le recevoir.
+Changement de master password, désactivation du MFA et suppression du compte exigent le jeton d'autorisation dérivé de MK, vérifié par le serveur contre `master_auth_hash` (limité comme le déverrouillage). La suppression fonctionne ainsi aussi pour les comptes Google et GitHub ; elle résilie d'abord l'abonnement chez Stripe et s'arrête si Stripe ne confirme pas. Le serveur sait ainsi que l'utilisateur connaît le master password sans jamais le recevoir.
 
 Au changement de master password, le client génère aussi une nouvelle KEK et rechiffre la clé privée et les DK de **tous** ses coffres (le serveur refuse s'il en manque un) : une ancienne sauvegarde ouverte avec l'ancien master password ne donne plus accès aux données actuelles. Les jetons de l'extension sont révoqués.
 

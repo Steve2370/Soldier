@@ -33,3 +33,20 @@ Artisan::command('soldier:zk-etat', function () {
         $this->warn('Prévenez ces utilisateurs : ils devront utiliser un code de récupération puis réactiver le TOTP.');
     }
 })->purpose('État des données avant la bascule zero-knowledge (lecture seule)');
+
+// Comptes supprimés avant que la suppression ne résilie l'abonnement : à résilier à la main dans Stripe.
+Artisan::command('soldier:abonnements-orphelins', function () {
+    $rows = DB::table('subscriptions')
+        ->join('users', 'users.id', '=', 'subscriptions.user_id')
+        ->whereNotNull('users.deleted_at')
+        ->whereNotIn('subscriptions.stripe_status', ['canceled', 'incomplete_expired'])
+        ->get(['users.id', 'users.deleted_at', 'users.stripe_id as client', 'subscriptions.stripe_id as abonnement', 'subscriptions.stripe_status']);
+    if ($rows->isEmpty()) {
+        $this->info('Aucun compte supprimé n’a d’abonnement encore actif.');
+
+        return;
+    }
+    $this->table(['Compte', 'Supprimé le', 'Client Stripe', 'Abonnement', 'État'], $rows->map(fn ($r) => array_values((array) $r))->all());
+    $this->warn('Ces abonnements peuvent encore être facturés : résiliez-les dans le tableau de bord Stripe.');
+    $this->line('Les comptes déjà purgés (plus de 30 jours) ne sont plus dans la base : vérifiez aussi la liste des abonnements actifs dans Stripe.');
+})->purpose('Abonnements Stripe encore actifs de comptes supprimés (lecture seule)');

@@ -56,6 +56,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/deverrouiller', [UnlockController::class, 'show'])->name('coffre.deverrouiller');
     Route::post('/coffre/kdf', [UnlockController::class, 'kdf'])->middleware('throttle:30,1,coffre-kdf')->name('coffre.kdf');
     Route::post('/coffre/deverrouiller', [UnlockController::class, 'unlock'])->middleware('throttle:vault-unlock')->name('coffre.deverrouiller.post');
+    // Comptes antérieurs à la bascule : code par courriel avant d'enregistrer le premier jeton.
+    Route::post('/coffre/ancien/code', [UnlockController::class, 'sendLegacyCode'])->middleware('throttle:ancien-coffre-code')->name('coffre.ancien.code');
+    Route::post('/coffre/ancien/confirmer', [UnlockController::class, 'confirmLegacyCode'])->middleware('throttle:10,1,coffre-ancien-confirmer')->name('coffre.ancien.confirmer');
     Route::post('/coffre/initialiser', [UnlockController::class, 'initialize'])->middleware('throttle:inscription')->name('coffre.initialiser');
     Route::post('/coffre/verrouiller', [UnlockController::class, 'lock'])->name('coffre.verrouiller');
 
@@ -132,7 +135,7 @@ Route::middleware(['auth', 'verified', 'vault.unlocked'])->group(function () {
     Route::post('/settings/totp/desactiver', [SettingsController::class, 'desactiverTotp'])->middleware('throttle:vault-unlock')->name('settings.totp.desactiver');
     Route::post('/settings/mot-de-passe', [SettingsController::class, 'changerMotDePasse'])->middleware('throttle:vault-unlock')->name('settings.mot-de-passe');
     Route::post('/settings/nom', [SettingsController::class, 'changerNom'])->name('settings.nom');
-    Route::delete('/settings/compte', [SettingsController::class, 'supprimerCompte'])->name('settings.compte.supprimer');
+    Route::delete('/settings/compte', [SettingsController::class, 'supprimerCompte'])->middleware('throttle:vault-unlock')->name('settings.compte.supprimer');
     Route::post('/settings/mot-de-passe/compte', [SettingsController::class, 'changerMotDePasseCompte'])->name('settings.mot-de-passe.compte');
     Route::get('/settings/sessions', [SettingsController::class, 'sessions'])->name('settings.sessions');
     Route::delete('/settings/sessions/{sessionId}', [SettingsController::class, 'revoquerSession'])->name('settings.sessions.revoquer');

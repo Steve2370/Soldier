@@ -7,6 +7,7 @@ use App\Http\Requests\Vault\ClientCryptoRules;
 use App\Mail\MotDePasseChangeMail;
 use App\Mail\TotpActiveMail;
 use App\Mail\TotpDesactiveMail;
+use App\Services\Account\DeleteOwnAccountService;
 use App\Services\Auth\MfaService;
 use App\Services\Auth\TotpSecretStore;
 use App\Services\Crypto\MasterAuthToken;
@@ -19,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PragmaRX\Google2FA\Google2FA;
 use Random\RandomException;
@@ -279,35 +281,23 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function supprimerCompte(Request $request): RedirectResponse
+    /** Preuve par le master password : fonctionne aussi pour les comptes Google et GitHub, qui n'ont pas de mot de passe connu. */
+    public function supprimerCompte(Request $request, DeleteOwnAccountService $deletion): RedirectResponse
     {
-        $request->validate([
-            'password_confirmation' => ['required', 'string'],
-        ]);
-
-        $user = auth()->user();
-
-        if (! Hash::check($request->password_confirmation, $user->password)) {
-            return back()->withErrors(['password_confirmation' => 'Mot de passe incorrect.']);
+        // « suppression » et non « master_password », qui ouvre l'encart de désactivation du MFA.
+        if (! $this->prouverMasterPassword($request)) {
+            return back()->withErrors(['suppression' => 'Le master password est incorrect.'])->with('tab', 'compte');
         }
 
-        if ($user->avatar && \Storage::disk('public')->exists($user->avatar)) {
-            \Storage::disk('public')->delete($user->avatar);
+        try {
+            $deletion->delete($request->user());
+        } catch (ValidationException $exception) {
+            return back()->withErrors(['suppression' => $exception->getMessage()])->with('tab', 'compte');
         }
-
-        $user->coffres()->each(function ($coffre) {
-            $coffre->elements()->forceDelete();
-            $coffre->delete();
-        });
-        $user->clesUser()->delete();
-        $user->mfa()->delete();
-        $user->passkeys()->delete();
-        $user->tokens()->delete();
 
         auth()->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        $user->delete();
 
         return redirect()->route('welcome');
     }

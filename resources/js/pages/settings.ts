@@ -97,7 +97,7 @@ async function authTokenFor(masterPassword: string): Promise<string> {
     return (await deriveMasterSecrets(kdf.kdf_salt, kdf.kdf_params, masterPassword)).authToken
 }
 
-/** Formulaires sensibles (désactiver le MFA) : le champ master password devient un jeton. */
+/** Formulaires sensibles (désactiver le MFA, supprimer le compte) : le champ master password devient un jeton. */
 export function initProofForms(): void {
     document.querySelectorAll<HTMLFormElement>('form[data-zk-proof]').forEach(form => {
         form.addEventListener('submit', async event => {
