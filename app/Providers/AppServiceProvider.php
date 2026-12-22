@@ -99,6 +99,13 @@ class AppServiceProvider extends ServiceProvider
             return [Limit::perMinute(5)->by($cle), Limit::perHour(30)->by($cle.'|h')];
         });
 
+        // Mot de passe actuel demandé pour en changer : une session ouverte ne doit pas permettre de le deviner.
+        RateLimiter::for('mot-de-passe-compte', function (Request $request) {
+            $cle = 'mot-de-passe-compte:'.($request->user()?->id ?? $request->ip());
+
+            return [Limit::perMinute(5)->by($cle), Limit::perHour(20)->by($cle.'|h')];
+        });
+
         // Comptes antérieurs à la bascule : envoi du code de confirmation par courriel.
         RateLimiter::for('ancien-coffre-code', function (Request $request) {
             $cle = 'ancien-coffre-code:'.($request->user()?->id ?? $request->ip());

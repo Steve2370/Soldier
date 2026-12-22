@@ -228,7 +228,7 @@ class MfaService
      */
     private function genererSecretBase32(): string
     {
-        return $this->totp->generateSecretKey(16);
+        return $this->totp->generateSecretKey(32);
     }
 
     private function consumeRecoveryCode(User $user, string $code): bool

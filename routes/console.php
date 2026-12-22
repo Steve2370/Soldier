@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityLog;
 use App\Models\ElementCoffre;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
@@ -14,6 +15,7 @@ Artisan::command('inspire', function () {
 Schedule::command('model:prune', ['--model' => [
     User::class,
     ElementCoffre::class,
+    ActivityLog::class,
 ]])->daily();
 
 // Avant le déploiement de l'étape 3 (zero-knowledge) : ce qui sera migré ou à surveiller.

@@ -31,3 +31,43 @@ export function confirmDanger(titre: string, detail: string, action = 'Supprimer
         ;(modal.querySelector('.m-annuler') as HTMLElement).focus()
     })
 }
+
+/** Demande le master password avant une opération sensible. Il ne quitte pas ce navigateur. */
+export function askMasterPassword(titre: string, detail: string): Promise<string | null> {
+    return new Promise(resolve => {
+        document.getElementById('modal-master')?.remove()
+        const modal = document.createElement('div')
+        modal.id = 'modal-master'
+        modal.setAttribute('role', 'dialog')
+        modal.setAttribute('aria-modal', 'true')
+        modal.setAttribute('aria-labelledby', 'modal-master-titre')
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,5,10,0.82);backdrop-filter:blur(6px);z-index:999998;display:flex;align-items:center;justify-content:center'
+        modal.innerHTML = `
+            <form class="card" style="padding:28px;max-width:420px;width:calc(100% - 40px);">
+                <div id="modal-master-titre" style="color:var(--text-primary);font-size:1rem;margin-bottom:10px;"></div>
+                <p class="m-detail" style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:16px;line-height:1.6;"></p>
+                <label for="modal-master-champ">Master password</label>
+                <input id="modal-master-champ" type="password" class="input" autocomplete="off" required style="margin:6px 0 20px;">
+                <div style="display:flex;gap:10px;justify-content:flex-end;">
+                    <button type="button" class="btn-secondary m-annuler">Annuler</button>
+                    <button type="submit" class="btn-primary">Confirmer</button>
+                </div>
+            </form>`
+        const field = modal.querySelector('input') as HTMLInputElement
+        ;(modal.querySelector('#modal-master-titre') as HTMLElement).textContent = titre
+        ;(modal.querySelector('.m-detail') as HTMLElement).textContent = detail
+        const close = (value: string | null) => {
+            field.value = ''
+            modal.remove()
+            resolve(value)
+        }
+        modal.querySelector('.m-annuler')?.addEventListener('click', () => close(null))
+        modal.querySelector('form')?.addEventListener('submit', event => {
+            event.preventDefault()
+            close(field.value || null)
+        })
+        modal.addEventListener('keydown', event => { if (event.key === 'Escape') close(null) })
+        document.body.appendChild(modal)
+        field.focus()
+    })
+}

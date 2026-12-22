@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\SessionHelper;
+use App\Mail\AlerteSecuriteMail;
 use App\Models\Passkey;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\PasskeyService;
 use App\Services\Logs\ActivityLogService;
+use App\Services\Notifications\Contracts\MailDeliveryInterface;
+use App\Services\Vault\MasterPasswordProof;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,13 +30,19 @@ class PasskeyController extends Controller
     public function __construct(
         private readonly PasskeyService $passkeyService,
         private readonly MfaChallengeService $mfaChallenge,
+        private readonly MasterPasswordProof $proof,
+        private readonly MailDeliveryInterface $mail,
     ) {}
 
     /**
      * @throws RandomException
      */
-    public function optionsInscription(Request $request): Response
+    public function optionsInscription(Request $request): Response|JsonResponse
     {
+        // Une passkey ouvre le compte : l'ajouter exige le master password, pas seulement une session ouverte.
+        if (! $this->proof->check($request)) {
+            return response()->json(['error' => 'master_password_incorrect', 'message' => 'Master password incorrect.'], 422);
+        }
         $options = $this->passkeyService->optionsInscription(auth()->user());
 
         session(['passkey_challenge' => $options['challenge']]);
@@ -79,6 +88,9 @@ class PasskeyController extends Controller
             ]);
 
             session()->forget('passkey_challenge');
+            ActivityLogService::log('passkey_ajoutee', 'Passkey ajoutée', $user->id);
+            $this->mail->send($user->email, new AlerteSecuriteMail($user, 'Nouvelle passkey ajoutée',
+                "La passkey « {$nom} » peut maintenant ouvrir votre compte.", $request->ip()));
 
             return response()->json(['success' => true, 'nom' => $nom]);
         } catch (WebauthnException $e) {
@@ -169,6 +181,8 @@ class PasskeyController extends Controller
 
             Auth::login($user);
             session()->regenerate();
+            // Appareil + biométrie ou code (vérification exigée) : deux facteurs en un geste.
+            SessionHelper::marquerMfaVerifie();
             ActivityLogService::log('connexion_passkey', 'Connexion par passkey', $user->id);
 
             return response()->json([
@@ -199,6 +213,9 @@ class PasskeyController extends Controller
         }
 
         $passkey->delete();
+        ActivityLogService::log('passkey_supprimee', 'Passkey supprimée', $passkey->user_id);
+        $this->mail->send($request->user()->email, new AlerteSecuriteMail($request->user(), 'Passkey supprimée',
+            "La passkey « {$passkey->nom} » ne peut plus ouvrir votre compte.", $request->ip()));
 
         return redirect()->route('settings')->with('toast', [
             'type' => 'success',

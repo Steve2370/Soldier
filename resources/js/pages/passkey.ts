@@ -1,5 +1,7 @@
-// @ts-ignore
 import { showToast } from '../toast'
+import { askMasterPassword } from './dialog'
+import { authTokenFor } from './settings'
+import { HttpError, post } from '../vault/http'
 
 function base64urlToUint8Array(base64url: string): Uint8Array {
     const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/')
@@ -20,18 +22,11 @@ function getCsrfToken(): string {
 }
 
 export async function inscrirePasskey(nom?: string): Promise<void> {
+    const masterPassword = await askMasterPassword('Ajouter une passkey', 'Une passkey ouvre votre compte sans mot de passe. Confirmez votre master password pour en ajouter une.')
+    if (!masterPassword) return
     try {
         showToast('info', 'Passkey', 'Initialisation...')
-
-        const optionsRes = await fetch('/passkeys/options-inscription', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': getCsrfToken(),
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-            },
-        })
-        const options = await optionsRes.json()
+        const options = await post<any>('/passkeys/options-inscription', { auth_token: await authTokenFor(masterPassword) })
 
         options.challenge = base64urlToUint8Array(options.challenge)
         options.user.id = base64urlToUint8Array(options.user.id)
@@ -86,6 +81,8 @@ export async function inscrirePasskey(nom?: string): Promise<void> {
     } catch (err: any) {
         if (err.name === 'NotAllowedError') {
             showToast('warning', 'Annulé', 'L\'opération a été annulée.')
+        } else if (err instanceof HttpError) {
+            showToast('error', 'Passkey', err.firstMessage())
         } else {
             showToast('error', 'Erreur WebAuthn', err.message ?? 'Une erreur est survenue.')
         }
@@ -164,13 +161,3 @@ export async function connecterAvecPasskey(): Promise<void> {
         }
     }
 }
-
-declare global {
-    interface Window {
-        inscrirePasskey: typeof inscrirePasskey
-        connecterAvecPasskey: typeof connecterAvecPasskey
-    }
-}
-
-window.inscrirePasskey = inscrirePasskey
-window.connecterAvecPasskey = connecterAvecPasskey

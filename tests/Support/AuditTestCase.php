@@ -88,6 +88,16 @@ abstract class AuditTestCase extends TestCase
         $this->actingAs($user)->withSession(['zk.preuve' => ['user' => $user->id, 'at' => now()->timestamp]]);
     }
 
+    /** Administrateur tel que l'exige IsAdmin : MFA validé dans la session et master password récent. */
+    protected function actingAsAdmin(?User $admin = null): static
+    {
+        $admin ??= $this->user(['is_admin' => true]);
+
+        return $this->actingAs($admin)->withSession([
+            'auth.mfa_verifie' => true, 'zk.preuve' => ['user' => $admin->id, 'at' => now()->timestamp],
+        ]);
+    }
+
     protected function share(User $owner, User $recipient, Coffre $vault, string $dataKey, array $attributes = []): array
     {
         $keys = app(RsaCryptoService::class)->genererPaireCles();

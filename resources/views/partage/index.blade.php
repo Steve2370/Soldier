@@ -8,7 +8,7 @@
         $envoyesJs = $elementsEnvoyes->map(fn ($p) => ['id' => $p->id, 'element_id' => $p->element_id, 'destinataire' => $p->destinataire?->name ?? '—', 'permission' => $p->permission])->values();
         $recusJs = $elementsRecus->map(fn ($p) => ['element_id' => $p->element_id, 'proprietaire' => $p->proprietaire?->name ?? '—', 'permission' => $p->permission])->values();
     @endphp
-    <div x-data="partage(@js(['coffres' => $coffresJs, 'envoyes' => $envoyesJs, 'recus' => $recusJs]))">
+    <div x-data="partage" data-props="{{ json_encode(['coffres' => $coffresJs, 'envoyes' => $envoyesJs, 'recus' => $recusJs]) }}">
 
         <div class="s-page-head">
             <div>
@@ -41,18 +41,18 @@
                         <select id="coffre_id" class="input" style="cursor: pointer;" x-model="coffreId">
                             <option value="">Sélectionner un coffre...</option>
                             <template x-for="c in coffres" :key="c.id">
-                                <option :value="String(c.id)" x-text="c.nom + ' (' + elementsDu(c.id).length + ')'"></option>
+                                <option :value="c.id" x-text="c.nom + ' (' + elementsDu(c.id).length + ')'"></option>
                             </template>
                         </select>
 
                         <div class="flex" x-show="coffreId" style="margin-top:10px; background:var(--bg-elevated); border:1px solid rgba(79,195,247,0.2); border-radius:10px; padding:10px; flex-direction:column; gap:6px;">
                             <div style="font-size:0.72rem; color:var(--text-muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:2px;">Éléments à partager</div>
                             <p x-show="chargement" class="s-mono" style="font-size:0.75rem; color:var(--neon-soft);">Déchiffrement…</p>
-                            <template x-for="el in elementsDu(Number(coffreId))" :key="el.id">
+                            <template x-for="el in elementsDu(coffreId)" :key="el.id">
                                 <label class="share-element-choice">
                                     <input type="checkbox" :value="el.id" x-model.number="selection" style="width:16px; height:16px; accent-color:var(--neon); flex-shrink:0;">
                                     <div style="flex:1; min-width:0;">
-                                        <div style="font-size:0.8125rem; color:var(--text-primary);" x-text="el.content?.label ?? '⚠ illisible'"></div>
+                                        <div style="font-size:0.8125rem; color:var(--text-primary);" x-text="libelle(el)"></div>
                                         <div style="font-size:0.72rem; color:var(--text-muted);" x-text="el.type"></div>
                                     </div>
                                 </label>
@@ -210,7 +210,7 @@
 
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .s-pipeline { display: flex; align-items: center; gap: 14px; }
         .s-pipe-node { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 0.68rem; color: var(--text-muted); text-align: center; flex-shrink: 0; }
         .s-node { width: 70px; height: 70px; border-radius: 18px; display: grid; place-items: center; background: #06101a; border: 1px solid #23415a; color: var(--accent-ultra); }

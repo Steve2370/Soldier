@@ -1,5 +1,7 @@
-import Alpine from 'alpinejs'
+// Version d'Alpine sans évaluation de code (eval) : la CSP n'autorise que nos fichiers.
+import Alpine from '@alpinejs/csp'
 import { showToast } from './toast'
+import { adminDashboard } from './pages/admin'
 import { dashboard } from './pages/dashboard'
 import { afficherService } from './pages/afficher'
 import { modifierService } from './pages/modifier'
@@ -11,45 +13,41 @@ import { corbeille } from './pages/corbeille'
 import { famille } from './pages/famille'
 import { inscriptionForm } from './pages/inscription'
 import { deverrouiller } from './pages/deverrouiller'
-import { inscrirePasskey, connecterAvecPasskey } from './pages/passkey'
-import { initEffects, scramble, crackTime } from './ui/effects'
+import { initControls } from './ui/controls'
+import { initEffects } from './ui/effects'
 import { initAutoLock } from './vault/lock'
-import { showFlashedToast } from './vault/flash'
+import { showFlashedToast, showServerToast } from './vault/flash'
 
 declare global {
     interface Window {
         Alpine: typeof Alpine
-        showToast: typeof showToast
-        settings: typeof settings
-        avatarUpload: typeof avatarUpload
-        inscrirePasskey: typeof inscrirePasskey
-        connecterAvecPasskey: typeof connecterAvecPasskey
-        soldierScramble: typeof scramble
-        soldierCrackTime: typeof crackTime
     }
 }
 
 window.Alpine = Alpine
-window.showToast = showToast
-window.settings = settings
-window.avatarUpload = avatarUpload
-window.inscrirePasskey = inscrirePasskey
-window.connecterAvecPasskey = connecterAvecPasskey
-window.soldierScramble = scramble
-window.soldierCrackTime = crackTime
+
+/** Composant dont les données viennent du serveur, en JSON dans l'attribut data-props. */
+function withProps<T>(component: (props: T) => object) {
+    return function (this: { $el: HTMLElement }) {
+        return component(JSON.parse(this.$el.dataset.props ?? '{}') as T)
+    }
+}
 
 // Composants du coffre : tout est déchiffré et chiffré dans ce navigateur.
 Alpine.data('dashboard', dashboard)
 Alpine.data('afficherService', afficherService)
 Alpine.data('modifierService', modifierService)
-Alpine.data('creerService', creerService)
+Alpine.data('creerService', withProps(creerService))
 Alpine.data('corbeille', corbeille)
-Alpine.data('partage', partage)
-Alpine.data('famille', famille)
+Alpine.data('partage', withProps(partage))
+Alpine.data('famille', withProps(famille))
 Alpine.data('inscriptionForm', inscriptionForm)
-Alpine.data('deverrouiller', deverrouiller)
+Alpine.data('deverrouiller', withProps(deverrouiller))
 Alpine.data('iconesSites', iconesSites)
 Alpine.data('generateur', generateur)
+Alpine.data('settings', settings)
+Alpine.data('avatarUpload', avatarUpload)
+Alpine.data('adminDashboard', withProps(adminDashboard))
 
 window.addEventListener('toast', (e: Event) => {
     const detail = (e as CustomEvent).detail
@@ -60,7 +58,9 @@ window.addEventListener('toast', (e: Event) => {
 
 Alpine.start()
 
+initControls()
 initEffects()
 initAutoLock()
 initProofForms()
+showServerToast()
 showFlashedToast()

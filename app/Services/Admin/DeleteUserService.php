@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Models\ActivityLog;
 use App\Models\InvitationPartage;
 use App\Models\User;
 use App\Services\Logs\ActivityLogService;
@@ -33,6 +34,7 @@ final class DeleteUserService
             DB::table('sessions')->where('user_id', $user->id)->delete();
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             InvitationPartage::where('email_destinataire', $user->email)->delete();
+            ActivityLog::oublierAdresse($user->email);
             $user->tokens()->delete(); // Polymorphic relation, no foreign-key cascade.
             // Foreign keys cascade vaults (including trashed ones), encrypted keys,
             // shares, family groups/members, MFA and passkeys in this transaction.

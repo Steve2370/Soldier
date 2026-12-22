@@ -90,6 +90,11 @@ export function creerService(initial: { type?: string, label?: string, url?: str
             this.calculerForce()
         },
 
+        saisirMdp(valeur: string): void {
+            this.motDePasse = valeur
+            this.calculerForce()
+        },
+
         calculerForce(): void {
             const mdp = this.motDePasse
             let alphabet = 0

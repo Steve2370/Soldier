@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\FamilyGroup;
 use App\Models\User;
 use App\Services\Admin\DeleteUserService;
+use App\Services\Auth\AccessRevocation;
 use App\Services\Logs\ActivityLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,18 +94,41 @@ class AdminController extends Controller
         foreach ($logs as $log) {
             $csv .= implode(',', [
                 $log->created_at,
-                '"'.($log->user->name ?? 'Supprimé').'"',
-                '"'.($log->user->email ?? '').'"',
-                $log->action,
-                '"'.str_replace('"', '""', $log->description ?? '').'"',
-                $log->ip_address,
-                '"'.str_replace('"', '""', $log->user_agent ?? '').'"',
+                self::csvCell($log->user->name ?? 'Supprimé'),
+                self::csvCell($log->user->email ?? ''),
+                self::csvCell($log->action),
+                self::csvCell($log->description),
+                self::csvCell($log->ip_address),
+                self::csvCell($log->user_agent),
             ])."\n";
         }
 
         return Response::make($csv, 200, [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="soldier-logs-'.now()->format('Y-m-d').'.csv"',
+        ]);
+    }
+
+    /** Guillemets doublés, et formules neutralisées : un nom « =HYPERLINK(…) » serait exécuté par Excel. */
+    private static function csvCell(?string $value): string
+    {
+        $value = (string) $value;
+        if (preg_match('/^\s*[=+\-@\t\r]/u', $value)) {
+            $value = "'".$value;
+        }
+
+        return '"'.str_replace('"', '""', $value).'"';
+    }
+
+    /** Compte volé ou appareil perdu : ferme toutes les sessions, l'extension et le rappel de connexion. */
+    public function deconnecterUser(Request $request, User $user, AccessRevocation $access): RedirectResponse
+    {
+        $access->revokeAll($user, $user->is($request->user()) ? $request->session()->getId() : null);
+        ActivityLogService::log('admin_sessions_fermees', 'Sessions fermées par un administrateur', $request->user()->id, ['target_user_id' => $user->id]);
+
+        return redirect()->route('admin.index', ['tab' => 'users'])->with('toast', [
+            'type' => 'success', 'titre' => 'Sessions fermées',
+            'message' => "{$user->name} devra se reconnecter sur tous ses appareils.",
         ]);
     }
 

@@ -2,7 +2,7 @@
 @section('title', 'Modifier')
 
 @section('content')
-    <div x-data="modifierService({{ $element->id }}, @js($element->type))">
+    <div x-data="modifierService({{ $element->id }}, '{{ $element->type }}')">
 
         <a href="{{ route('services.afficher', $element->id) }}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.8rem; color: var(--text-muted); text-decoration: none; margin-bottom: 14px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -88,12 +88,12 @@
                             <svg style="position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none;" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             <input type="password" id="mot_de_passe" name="mot_de_passe"
                                    class="input @error('mot_de_passe') input-error @enderror"
-                                   @input="motDePasse = $event.target.value; calculerForce()"
+                                   @input="saisirMdp($event.target.value)"
                                    placeholder="Laisser vide pour conserver l'actuel"
                                    autocomplete="new-password"
                                    style="padding-left: 38px; padding-right: 80px;">
                             <div style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px;">
-                                <button type="button" onclick="var i=document.getElementById('mot_de_passe');i.type=i.type==='password'?'text':'password';" class="icon-btn">
+                                <button type="button" data-toggle-password="mot_de_passe" aria-label="Afficher ou masquer le mot de passe" class="icon-btn">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                 </button>
                                 <button type="button" @click="copier(motDePasse)" class="icon-btn">
@@ -201,7 +201,7 @@
                         <div style="position: relative;">
                             <input type="password" name="passphrase_ssh" class="input"
                                    placeholder="••••••••" autocomplete="off" style="padding-right: 44px;">
-                            <button type="button" onclick="var i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';" class="icon-btn" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);">
+                            <button type="button" data-toggle-password aria-label="Afficher ou masquer la passphrase" class="icon-btn" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                         </div>
@@ -245,7 +245,7 @@
 
     @include('dashboard.partials.form-styles')
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .icon-btn { width: 34px; height: 34px; background: rgba(8,16,26,0.8); border: 1px solid #22364a; border-radius: 8px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
         .icon-btn:hover { color: #fff; border-color: var(--accent-bright); background: rgba(79,195,247,0.12); box-shadow: 0 0 14px rgba(79,195,247,.35); }
     </style>

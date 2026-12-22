@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureVaultProof;
 use App\Http\Middleware\HasFamilySubscription;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\SecurityHeaders;
+use App\Services\Logs\RefusedRequestLog;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'ancien_mot_de_passe',
             'nouveau_mot_de_passe',
             'nouveau_mot_de_passe_confirmation',
+            'mot_de_passe_actuel',
         ]);
 
         $middleware->validateCsrfTokens(except: [
@@ -49,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash([
-            'password', 'password_confirmation', 'current_password', 'ancien_mot_de_passe',
+            'password', 'password_confirmation', 'current_password', 'ancien_mot_de_passe', 'mot_de_passe_actuel',
             'nouveau_mot_de_passe', 'nouveau_mot_de_passe_confirmation',
             'master_password', 'master_password_confirmation', 'ancien_master_password',
             'nouveau_master_password', 'nouveau_master_password_confirmation', 'auth_token',
@@ -62,6 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
             fn ($request) => $request->is('api/*') || $request->expectsJson()
         );
         $exceptions->render(function (HttpException $e, $request) {
+            RefusedRequestLog::record($e, $request);
             if ($e->getStatusCode() === 403 && ! $request->expectsJson()
                 && ! $request->is('api/*', 'stripe/webhook')) {
                 return redirect()->back()->with('toast', [

@@ -57,8 +57,12 @@ export function partage(data: PageData) {
             }
         },
 
-        elementsDu(coffreId: number): VaultItem[] {
-            return this.items.filter(i => i.coffreId === coffreId && i.source === 'proprietaire' && !i.supprimeLe && i.content)
+        libelle(item: VaultItem): string {
+            return item.content?.label ?? '⚠ illisible'
+        },
+
+        elementsDu(coffreId: number | string): VaultItem[] {
+            return this.items.filter(i => i.coffreId === Number(coffreId) && i.source === 'proprietaire' && !i.supprimeLe && i.content)
         },
 
         nomElement(id: number): string {

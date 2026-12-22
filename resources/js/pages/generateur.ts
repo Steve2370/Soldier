@@ -1,6 +1,7 @@
 import { showToast } from '../toast'
 import { randomIndices, randomPassword } from '../security/random'
 import { copySecret } from '../security/clipboard'
+import { crackTime, scramble } from '../ui/effects'
 
 const DICEWARE = [
     'abri','acier','acte','adieu','agile','aigle','aimer','ainsi','ajout','aléa',
@@ -36,6 +37,40 @@ export function generateur() {
             chiffres: true,
             symboles: true,
             similaires: true,
+        },
+
+        init(): void {
+            this.generer()
+        },
+
+        get tempsCassage(): string {
+            return crackTime(this.entropie)
+        },
+
+        animer(el: HTMLElement): void {
+            if (this.motDePasse) void scramble(el, this.motDePasse, 520)
+        },
+
+        choisirType(type: 'password' | 'passphrase'): void {
+            this.type = type
+            this.generer()
+        },
+
+        choisirLongueur(event: MouseEvent): void {
+            // Le curseur (input) gère lui-même ses clics ; ici, seulement la piste autour.
+            const piste = event.currentTarget as HTMLElement
+            this.longueur = Math.max(8, Math.min(64, Math.round(event.offsetX / piste.offsetWidth * (64 - 8) + 8)))
+            this.generer()
+        },
+
+        basculer(option: 'majuscules' | 'minuscules' | 'chiffres' | 'symboles' | 'similaires', actif: boolean): void {
+            this.options[option] = actif
+            this.generer()
+        },
+
+        choisirSeparateur(separateur: string): void {
+            this.separateur = separateur
+            this.generer()
         },
 
         generer(): void {

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Auth;
 
 use App\Http\Requests\Vault\ClientCryptoRules;
+use App\Rules\MotDePasseCompte;
+use App\Services\Auth\UnverifiedAccountRelease;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
 
@@ -25,11 +27,12 @@ class InscriptionRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'email', 'max:255', function ($attribute, $value, $fail) {
-                if (DB::table('users')->whereRaw('LOWER(email) = ?', [$value])->exists()) {
+                if (DB::table('users')->whereRaw('LOWER(email) = ?', [$value])->exists()
+                    && ! app(UnverifiedAccountRelease::class)->isReleasable((string) $value)) {
                     $fail('Cette adresse email est déjà utilisée.');
                 }
             }],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', new MotDePasseCompte([$this->input('email'), $this->input('name')])],
             // Le master password ne quitte pas le navigateur : seules les clés qu'il
             // y a générées (chiffrées) et le jeton d'autorisation sont envoyés.
             ...ClientCryptoRules::accountKeys('cles'),
@@ -48,7 +51,6 @@ class InscriptionRequest extends FormRequest
             'email.email' => 'L\'adresse email n\'est pas valide.',
             'email.unique' => 'Cette adresse email est déjà utilisée.',
             'password.required' => 'Le mot de passe est obligatoire.',
-            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ];
     }

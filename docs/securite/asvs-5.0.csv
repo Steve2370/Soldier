@@ -1,0 +1,254 @@
+exigence,niveau,avant,apres,preuve,attaques
+1.1.1,2,C,C,"Laravel décode l'entrée une seule fois, avant la validation",
+1.1.2,2,C,C,Blade {{ }} et textContent encodent à l'affichage,
+1.2.1,1,C,C,Blade échappe tout ; les seuls {!! !!} affichent des constantes,script_dans_le_nom_d_un_compte
+1.2.2,1,C,C,"encodeURIComponent, route(), http_build_query ; safeLink n'accepte que http(s)",redirection_vers_un_site_pirate
+1.2.3,1,C,C,"json_encode dans un attribut échappé, JSON.parse côté client",
+1.2.4,1,C,C,Eloquent et requêtes paramétrées ; les expressions brutes sont des constantes,injection_sql
+1.2.5,1,C,C,Aucun appel de commande système dans app/,
+1.2.6,2,NA,NA,Pas de LDAP,
+1.2.7,2,NA,NA,Pas de XPath,
+1.2.8,2,NA,NA,Pas de LaTeX,
+1.2.9,2,C,C,Aucune expression régulière construite avec une saisie,
+1.3.1,1,NA,NA,Aucun éditeur HTML,
+1.3.2,1,N,C,"Version d'Alpine sans eval, eval interdit par la CSP",script_injecte_dans_une_page
+1.3.3,2,N,C,Cellules CSV neutralisées ; domaines des icônes validés,formule_excel_dans_l_export_des_journaux
+1.3.4,2,N,C,SVG refusé à l'envoi et au proxy d'icônes,svg_piege_renvoye_par_le_proxy_d_icones photo_de_profil_piegee
+1.3.5,2,NA,NA,"Pas de Markdown, CSS ou gabarit fourni par une personne",
+1.3.6,2,N,C,"Hôte fixe www.google.com, redirections limitées à google.com et gstatic.com",proxy_d_icones_detourne_vers_le_reseau_interne
+1.3.7,2,C,C,Gabarits Blade fixes,
+1.3.8,2,NA,NA,Pas de JNDI,
+1.3.9,2,NA,NA,Pas de memcache,
+1.3.10,2,C,C,Aucune chaîne de format construite avec une saisie,
+1.3.11,2,C,C,"Symfony Mailer encode les en-têtes, adresses validées",
+1.4.1,2,NA,NA,Langages à mémoire gérée,
+1.4.2,2,C,C,"Règles min, max et integer sur les nombres reçus",
+1.4.3,2,NA,NA,Langages à mémoire gérée,
+1.5.1,1,NA,NA,Aucun XML analysé,
+1.5.2,2,C,C,JSON seulement ; aucun unserialize sur une saisie,
+2.1.1,1,N,C,"docs/SECURITE.md, Validation",
+2.1.2,2,N,C,"docs/SECURITE.md, Validation",
+2.1.3,2,N,C,"docs/SECURITE.md, Limites",
+2.2.1,1,C,C,Form Requests et ClientCryptoRules,
+2.2.2,1,C,C,Validation refaite sur le serveur,secret_en_clair_envoye_au_serveur
+2.2.3,2,C,C,"Coffre, élément, clé et destinataire vérifiés ensemble (ShareAudienceResolver)",
+2.3.1,1,C,C,"Connexion, MFA puis coffre dans l'ordre imposé",mfa_contourne_en_ouvrant_directement_le_tableau_de_bord
+2.3.2,2,N,C,Créer un groupe exige son propre forfait ; accord de la personne invitée,invite_sans_forfait_cree_son_propre_groupe ajouter_quelqu_un_a_son_groupe_sans_son_accord
+2.3.3,2,C,C,DB::transaction sur les opérations composées,
+2.3.4,2,C,C,lockForUpdate sur les places du groupe et les invitations,
+2.4.1,2,N,C,"Limites sur connexion, codes, envois de courriel, passkeys et icônes",abus_du_proxy_d_icones force_brute_du_mot_de_passe_actuel_dans_les_parametres
+3.2.1,1,C,C,"nosniff, type fixe, CSP sur les réponses",photo_de_profil_piegee
+3.2.2,1,C,C,textContent et x-text pour les données déchiffrées,
+3.3.1,1,N,N,"Secure actif, mais XSRF-TOKEN et « Se souvenir de moi » n'ont pas de préfixe __Host- ou __Secure-",
+3.3.2,2,C,C,SameSite=Lax,requete_forgee_depuis_un_autre_site
+3.3.3,2,N,N,Seul le cookie de session a le préfixe __Host-,
+3.3.4,2,C,C,Cookie de session HttpOnly et chiffré,requete_forgee_depuis_un_autre_site
+3.4.1,1,C,C,HSTS d'un an avec sous-domaines (PasskeysAndInfrastructureTest),
+3.4.2,1,C,C,config/cors.php : liste fixe,
+3.4.3,2,N,C,"CSP sans script en ligne ni eval, nonce par réponse",script_injecte_dans_une_page
+3.4.4,2,C,C,SecurityHeaders (SecurityHardeningTest),
+3.4.5,2,C,C,Referrer-Policy no-referrer (SecurityHardeningTest),
+3.4.6,2,N,C,frame-ancestors 'none',page_affichee_dans_un_cadre_pirate
+3.5.1,1,C,C,Jeton CSRF sur toutes les écritures,requete_forgee_depuis_un_autre_site
+3.5.2,1,C,C,"L'API exige un jeton Authorization, jamais un cookie",jeton_expire_ou_sans_le_bon_droit
+3.5.3,1,N,C,"Le GET qui créait un secret TOTP est devenu un POST ; reste l'acceptation d'une invitation, protégée par un jeton unique",session_ouverte_ajoute_son_propre_second_facteur
+3.5.4,2,NV,NV,Autres sites hébergés sur le domaine : non visibles depuis le code,
+3.5.5,2,NA,NA,Pas de postMessage dans le site,
+3.7.1,2,C,C,"HTML, CSS, JavaScript et WebAssembly seulement",
+3.7.2,2,C,C,"Redirections vers Stripe, Google, GitHub et EXTENSION_REDIRECT_URLS seulement",redirection_vers_un_site_pirate
+4.1.1,1,C,C,Types et UTF-8 fixés par Laravel,
+4.1.2,2,NV,NV,Redirection HTTP vers HTTPS faite par nginx ou Cloudflare,
+4.1.3,2,NV,NV,Dépend de nginx et Cloudflare (X-Forwarded-For),
+4.2.1,2,NV,NV,Dépend de nginx et Cloudflare,
+4.3.1,2,NA,NA,Pas de GraphQL,
+4.3.2,2,NA,NA,Pas de GraphQL,
+4.4.1,1,NA,NA,Pas de WebSocket,
+4.4.2,2,NA,NA,Pas de WebSocket,
+4.4.3,2,NA,NA,Pas de WebSocket,
+4.4.4,2,NA,NA,Pas de WebSocket,
+5.1.1,2,N,C,"docs/SECURITE.md, Fichiers",
+5.2.1,1,C,C,2 Mo au maximum,photo_de_profil_piegee
+5.2.2,1,C,C,Extension et contenu vérifiés,photo_de_profil_piegee
+5.2.3,2,NA,NA,Aucune archive acceptée,
+5.3.1,1,C,C,"Images seulement, extension choisie d'après le contenu",photo_de_profil_piegee
+5.3.2,1,C,C,Nom aléatoire de 40 caractères,photo_de_profil_piegee
+5.4.1,2,C,C,Nom envoyé ignoré ; nom fixe pour l'export CSV,photo_de_profil_piegee
+5.4.2,2,C,C,Nom de fichier d'export constant,
+5.4.3,2,N,N,Pas d'antivirus sur les photos de profil,
+6.1.1,1,N,C,"docs/SECURITE.md, Limites",
+6.1.2,2,N,C,"docs/SECURITE.md, Mots de passe",
+6.1.3,2,N,C,"docs/SECURITE.md, Chemins de connexion",
+6.2.1,1,C,C,12 caractères au minimum (8 avant),
+6.2.2,1,C,C,"Paramètres, mot de passe du compte",
+6.2.3,1,C,C,Mot de passe actuel exigé (SettingsAndMfaTest),
+6.2.4,1,N,C,20 000 mots de passe divulgués refusés,bourrage_d_identifiants_avec_un_mot_de_passe_connu
+6.2.5,1,C,C,Aucune règle de composition,
+6.2.6,1,C,C,type=password avec affichage temporaire,
+6.2.7,1,C,C,Collage et gestionnaires permis,
+6.2.8,1,N,C,Plus de troncature silencieuse à 72 octets ni d'espaces retirés,bourrage_d_identifiants_avec_un_mot_de_passe_connu
+6.2.9,2,C,C,72 octets permis,
+6.2.10,2,C,C,Aucune expiration forcée,
+6.2.11,2,N,C,"Nom du service, nom et adresse de la personne refusés",bourrage_d_identifiants_avec_un_mot_de_passe_connu
+6.2.12,2,N,C,Liste locale tirée de fuites connues,bourrage_d_identifiants_avec_un_mot_de_passe_connu
+6.3.1,1,C,C,Limites par compte et par adresse IP,force_brute_du_mot_de_passe_en_changeant_d_adresse_a_chaque_essai force_brute_de_l_api_de_l_extension
+6.3.2,1,C,C,Aucun compte créé par défaut,
+6.3.3,2,N,N,"Second facteur offert, mais obligatoire seulement pour l'administration",
+6.3.4,2,C,C,Tous les chemins finissent par la preuve du master password,mfa_contourne_en_ouvrant_directement_le_tableau_de_bord
+6.4.1,1,C,C,"Codes aléatoires de 10 minutes, liens signés et datés",
+6.4.2,1,C,C,Aucune question secrète,
+6.4.3,2,N,N,Aucune procédure de mot de passe du compte oublié,
+6.4.4,2,N,C,"Codes de récupération enfin montrés, une seule fois (SettingsAndMfaTest)",
+6.5.1,2,C,C,Un code ne sert qu'une fois,code_mfa_vole_puis_rejoue
+6.5.2,2,C,C,Codes hachés avec bcrypt,
+6.5.3,2,C,C,random_int et random_bytes,
+6.5.4,2,C,C,"6 chiffres, ou 12 caractères de récupération",
+6.5.5,2,N,N,"Un code TOTP reste accepté une période de plus (tolérance d'horloge), soit plus de 30 secondes",
+6.6.1,2,NA,NA,Aucun SMS ni appel,
+6.6.2,2,N,N,"Le code par courriel est lié au compte, pas à la tentative de connexion",
+6.6.3,2,C,C,"5 essais, puis blocage",force_brute_du_code_mfa
+6.8.1,2,C,C,"Compte lié à (fournisseur, identifiant) (GoogleOAuthFlowTest)",
+6.8.2,2,C,C,Signatures WebAuthn vérifiées (PasskeysAndInfrastructureTest) ; aucun JWT accepté,
+6.8.3,2,NA,NA,Pas de SAML,
+6.8.4,2,NA,NA,Aucune force particulière attendue de Google ou GitHub : le MFA est fait ici,
+7.1.1,2,N,C,"docs/SECURITE.md, Sessions",
+7.1.2,2,N,C,"docs/SECURITE.md, Sessions",
+7.1.3,2,N,C,"docs/SECURITE.md, Chemins de connexion",
+7.2.1,1,C,C,"Sessions en base, vérifiées par le serveur",
+7.2.2,1,C,C,Jetons dynamiques,
+7.2.3,1,C,C,Identifiant de session de 40 caractères aléatoires,
+7.2.4,1,C,C,Identifiant renouvelé à la connexion,fixation_de_session
+7.3.1,2,C,C,"30 minutes d'inactivité, 15 minutes pour les clés",
+7.3.2,2,N,C,"Preuve du coffre 12 h, « Se souvenir de moi » 30 jours",preuve_du_coffre_gardee_en_vie_plusieurs_jours cookie_se_souvenir_de_moi_valable_plus_d_un_mois
+7.4.1,1,C,C,Session détruite à la déconnexion,session_volee_apres_deconnexion_de_la_victime
+7.4.2,1,C,C,Compte supprimé : jetons et sessions inutilisables (AccountDeletionTest),
+7.4.3,2,N,C,Autres appareils fermés d'office,acces_vole_apres_deconnexion_de_tous_les_appareils acces_vole_apres_changement_du_mot_de_passe
+7.4.4,2,C,C,Bouton Déconnexion dans la barre latérale,
+7.4.5,2,N,C,Bouton « Fermer les sessions » dans l'administration,
+7.5.1,2,N,C,Master password exigé pour TOTP et passkeys,session_ouverte_ajoute_son_propre_second_facteur session_ouverte_ajoute_sa_propre_passkey session_ouverte_desactive_le_mfa_ou_supprime_le_compte
+7.5.2,2,N,N,"Les sessions web se voient et se ferment, mais sans nouvelle preuve, et l'extension n'y figure pas",
+7.6.1,2,N,C,"docs/SECURITE.md, Chemins de connexion",
+7.6.2,2,C,C,Session créée seulement après une action de la personne,
+8.1.1,1,N,C,"docs/SECURITE.md, Autorisations",
+8.1.2,2,N,C,"docs/SECURITE.md, Autorisations",
+8.2.1,1,N,C,Administration et Famille fermées aux autres comptes,toutes_les_routes_d_administration_par_un_compte_ordinaire toutes_les_pages_privees_sans_connexion invite_sans_forfait_cree_son_propre_groupe
+8.2.2,1,N,C,ElementCoffrePolicy ; un accès révoqué ne revient plus,lire_modifier_ou_supprimer_l_element_d_autrui deposer_un_element_dans_le_coffre_d_autrui acces_revoque_puis_repris_avec_une_seconde_invitation
+8.2.3,2,C,C,Champs privilégiés hors de $fillable,inscription_en_se_declarant_administrateur
+8.3.1,1,C,C,Politiques et middlewares sur le serveur,toutes_les_pages_privees_sans_connexion
+8.4.1,2,N,C,Aucun coffre étranger sans accord,ajouter_quelqu_un_a_son_groupe_sans_son_accord accepter_l_invitation_d_une_autre_personne partager_ou_revoquer_a_la_place_d_autrui
+9.1.1,1,C,C,Liens signés HMAC (seuls jetons autoportants),
+9.1.2,1,C,C,Algorithme fixe : HMAC-SHA256,
+9.1.3,1,C,C,"Clé de l'application, jamais fournie par le jeton",
+9.2.1,1,C,C,Date d'expiration vérifiée (PasskeysAndInfrastructureTest),
+9.2.2,2,C,C,Une signature ne vaut que pour son adresse complète,
+9.2.3,2,C,C,Adresse du service incluse dans la signature,
+9.2.4,2,C,C,Un seul service utilise la clé,
+10.1.1,2,C,C,"Jetons Google et GitHub gardés côté serveur, non enregistrés",
+10.1.2,2,C,C,state lié à la session (GoogleOAuthFlowTest),
+10.2.1,2,C,C,state vérifié par Socialite (GoogleOAuthFlowTest),
+10.2.2,2,C,C,Une adresse de retour par fournisseur,
+10.3.1,2,NA,NA,Pas de jetons OAuth acceptés par notre API,
+10.3.2,2,NA,NA,Pas de jetons OAuth acceptés par notre API,
+10.3.3,2,NA,NA,Pas de jetons OAuth acceptés par notre API,
+10.3.4,2,NA,NA,Pas de jetons OAuth acceptés par notre API,
+10.4.1,1,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.2,1,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.3,1,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.4,1,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.5,1,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.6,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.7,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.8,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.9,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.10,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.4.11,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.5.1,2,NA,NA,"Profil lu par API, aucun ID Token utilisé",
+10.5.2,2,C,C,Identifiant stable du fournisseur (GoogleOAuthFlowTest),
+10.5.3,2,NA,NA,"Adresses des fournisseurs fixes, aucune découverte",
+10.5.4,2,NA,NA,Aucun ID Token utilisé,
+10.5.5,2,NA,NA,Pas de déconnexion par canal arrière,
+10.6.1,2,NA,NA,Soldier n'est pas un fournisseur OpenID,
+10.6.2,2,NA,NA,Soldier n'est pas un fournisseur OpenID,
+10.7.1,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.7.2,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+10.7.3,2,NA,NA,Soldier n'est pas un serveur d'autorisation OAuth,
+11.1.1,2,N,N,"Cycle de vie des clés documenté, mais la rotation de la clé Famille après un départ n'est pas livrée",
+11.1.2,2,N,C,"docs/SECURITE.md, Cryptographie",
+11.2.1,2,C,C,"OpenSSL, libsodium, WebCrypto, hash-wasm",
+11.2.2,2,C,C,Enveloppes et paramètres versionnés,
+11.2.3,2,C,C,"AES-256, RSA-4096, SHA-256",
+11.3.1,1,C,C,Ni ECB ni PKCS#1 v1.5 pour chiffrer,
+11.3.2,1,C,C,AES-256-GCM (CryptoBoundaryTest),
+11.3.3,2,C,C,GCM avec données associées,
+11.4.1,1,C,C,"SHA-256 ; SHA-1 seulement dans HMAC-TOTP, imposé par la norme",
+11.4.2,2,C,C,"bcrypt, coût 12",
+11.4.3,2,C,C,SHA-256,
+11.4.4,2,C,C,"Argon2id, 64 Mio, 4 passes",
+11.5.1,2,C,C,"random_bytes, Str::random, crypto.getRandomValues",
+11.6.1,2,C,C,Clés RSA créées par WebCrypto ou phpseclib,
+12.1.1,1,NV,NV,Réglage TLS du serveur,
+12.1.2,2,NV,NV,Réglage TLS du serveur,
+12.1.3,2,NA,NA,Pas de certificats clients,
+12.2.1,1,NV,NV,HTTPS du site public,
+12.2.2,1,NV,NV,Certificat du site public,
+12.3.1,2,NV,NV,"Liaisons du serveur (SSH, Cloudflare vers le serveur)",
+12.3.2,2,C,C,Guzzle et Stripe vérifient les certificats ; aucune désactivation dans le code,
+12.3.3,2,NA,NA,"Un seul serveur, base SQLite locale",
+12.3.4,2,NA,NA,"Un seul serveur, base SQLite locale",
+13.1.1,2,N,C,"docs/SECURITE.md, Services externes",
+13.2.1,2,C,C,"Clés propres à Stripe, Google, GitHub et Resend ; webhook Stripe signé",faux_message_de_stripe
+13.2.2,2,NV,NV,Droits du compte système sur le serveur,
+13.2.3,2,C,C,Aucun identifiant par défaut,
+13.2.4,2,C,C,Hôtes sortants fixes dans le code,proxy_d_icones_detourne_vers_le_reseau_interne
+13.2.5,2,NV,NV,Pare-feu du serveur,
+13.3.1,2,N,N,"Secrets dans .env, sans coffre à secrets",
+13.3.2,2,NV,NV,Permissions du fichier .env sur le serveur,
+13.4.1,1,NV,NV,Dossier .git sur le serveur,
+13.4.2,2,NV,NV,APP_DEBUG de la production,
+13.4.3,2,NV,NV,Réglage nginx,
+13.4.4,2,NV,NV,Réglage nginx,
+13.4.5,2,C,C,Aucune documentation d'API exposée ; /up ne répond que l'état,
+14.1.1,2,N,C,"docs/SECURITE.md, Données",
+14.1.2,2,N,C,"docs/SECURITE.md, Données",
+14.2.1,1,N,N,"Le jeton d'une invitation de partage est dans l'adresse (à usage unique, 72 heures, compte vérifié exigé)",
+14.2.2,2,N,C,La table de cache ne montre plus les sites utilisés,liste_des_sites_utilises_lue_dans_le_cache
+14.2.3,2,C,C,Aucun traqueur ni script tiers,
+14.2.4,2,N,C,"Journaux effacés après 90 jours, sans adresse",journaux_gardes_plus_longtemps_que_promis adresses_en_clair_dans_les_journaux base_de_donnees_volee
+14.3.1,1,C,C,Clés effacées à la déconnexion et après 15 minutes,
+14.3.2,2,C,C,no-store sur les données du coffre,donnees_du_coffre_gardees_en_cache
+14.3.3,2,C,C,Clés non exportables dans IndexedDB ; aucun secret en clair,
+15.1.1,1,N,C,"docs/SECURITE.md, Dépendances",
+15.1.2,2,C,C,composer.lock et package-lock.json,
+15.1.3,2,N,C,"docs/SECURITE.md, Limites",
+15.2.1,1,C,C,composer audit et npm audit : aucun avis le 2026-12-22,
+15.2.2,2,C,C,Argon2id calculé par le navigateur ; opérations lourdes limitées,
+15.2.3,2,N,N,"Route resend/webhook ajoutée par une dépendance, inutilisée et non signée",
+15.3.1,1,C,C,Champs choisis un à un ; $hidden sur les modèles,
+15.3.2,2,N,C,Redirections du proxy d'icônes limitées,svg_piege_renvoye_par_le_proxy_d_icones
+15.3.3,2,C,C,$fillable et données validées,inscription_en_se_declarant_administrateur
+15.3.4,2,NV,NV,Adresse IP réelle : dépend de nginx et Cloudflare,
+15.3.5,2,C,C,"Comparaisons strictes, hash_equals",
+15.3.6,2,C,C,Objets reçus validés champ par champ,
+15.3.7,2,C,C,Type des paramètres validé,force_brute_du_mot_de_passe_en_changeant_d_adresse_a_chaque_essai
+16.1.1,2,N,C,"docs/SECURITE.md, Journaux",
+16.2.1,2,C,C,"Date, compte, action, IP, navigateur",
+16.2.2,2,NV,NV,Dates en UTC ; synchronisation de l'horloge du serveur non vue,
+16.2.3,2,C,C,Table activity_logs et fichier laravel.log seulement,
+16.2.4,2,C,C,Table structurée et export CSV,
+16.2.5,2,N,C,"Ni adresse, ni secret, ni adresse web complète",adresses_en_clair_dans_les_journaux
+16.3.1,2,N,C,Échecs de connexion et de MFA journalisés,echecs_et_abus_laissent_une_trace
+16.3.2,2,N,C,Refus 403 journalisés,
+16.3.3,2,N,C,Limites atteintes journalisées,echecs_et_abus_laissent_une_trace
+16.3.4,2,C,C,Gestionnaire d'exceptions Laravel,
+16.4.1,2,C,C,Valeurs liées en base ; export CSV échappé,
+16.4.2,2,N,N,L'application peut modifier ses propres journaux,
+16.4.3,2,N,N,Pas de copie des journaux hors du serveur,
+16.5.1,2,C,C,Pages d'erreur génériques,details_techniques_dans_une_erreur
+16.5.2,2,C,C,"Pannes de Stripe, courriel, OAuth et icônes prévues (PaymentFlowTest)",
+16.5.3,2,C,C,"Transactions annulées, refus par défaut",
+17.1.1,2,NA,NA,Pas de WebRTC,
+17.2.1,2,NA,NA,Pas de WebRTC,
+17.2.2,2,NA,NA,Pas de WebRTC,
+17.2.3,2,NA,NA,Pas de WebRTC,
+17.2.4,2,NA,NA,Pas de WebRTC,
+17.3.1,2,NA,NA,Pas de WebRTC,
+17.3.2,2,NA,NA,Pas de WebRTC,

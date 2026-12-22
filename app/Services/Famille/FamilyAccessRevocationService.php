@@ -20,6 +20,7 @@ final class FamilyAccessRevocationService
                 return;
             }
 
+            $hadAccess = ! $membership->estInvite();
             // The canonical family vault also covers historical, untagged shares.
             $scope = fn ($q) => $q->where('family_group_id', $group->id)
                 ->when($group->coffre_id, fn ($q) => $q->orWhere('coffre_id', $group->coffre_id));
@@ -29,7 +30,8 @@ final class FamilyAccessRevocationService
                 ->update(['statut' => 'expiree', 'traitee_le' => now()]);
             $membership->delete();
             // L'ancien membre a pu conserver la clé du coffre : le propriétaire devra la renouveler.
-            if ($group->coffre_id) {
+            // Une invitation jamais acceptée n'a remis aucune clé.
+            if ($group->coffre_id && $hadAccess) {
                 Coffre::whereKey($group->coffre_id)->update(['rotation_requise' => true]);
             }
         });

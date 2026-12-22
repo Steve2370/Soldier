@@ -161,7 +161,7 @@
 
     {{-- The confirmation dialog is owned by the page component. --}}
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .service-card {
             position: relative;
             background: rgba(8,15,23,0.86);

@@ -29,7 +29,7 @@ final class AcceptShareInvitation
                 ? FamilyGroup::query()->lockForUpdate()->findOrFail($preview->family_group_id)
                 : FamilyGroup::where('coffre_id', $preview->coffre_id)->lockForUpdate()->first();
             if ($group) {
-                abort_unless($group->members()->where('user_id', $recipient->id)->exists(), 403);
+                abort_unless($group->members()->acceptes()->where('user_id', $recipient->id)->exists(), 403);
             }
             $invitation = InvitationPartage::whereKey($preview->id)->where('statut', 'en_attente')
                 ->where('expire_le', '>', now())->lockForUpdate()->firstOrFail();

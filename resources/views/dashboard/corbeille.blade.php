@@ -29,7 +29,7 @@
                             </div>
                             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
                                 <span class="s-mono" style="font-size: 0.8rem;" :style="{ color: couleur(item) }" x-text="jours(item) + ' j'"></span>
-                                <span class="s-purge-bar" aria-hidden="true"><span :style="'width:' + Math.round(jours(item) / 30 * 100) + '%; background:' + couleur(item) + '; box-shadow: 0 0 8px ' + couleur(item)"></span></span>
+                                <span class="s-purge-bar" aria-hidden="true"><span :style="jauge(item)"></span></span>
                             </div>
                             <button type="button" class="btn-secondary s-restore-btn" @click="restaurer(item)">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
@@ -50,7 +50,7 @@
         </div>
     </div>
 
-    <style>
+    <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         .s-trash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 18px 22px; border-top: 1px solid #12202e; transition: background .2s; }
         .s-trash-row:hover { background: linear-gradient(90deg, rgba(255,90,100,.06), transparent 70%); }
         .s-trash-tile { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; flex-shrink: 0; background: #0e1a27; color: #8fa2b8; border: 1px solid #22364a; }

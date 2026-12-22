@@ -3,12 +3,14 @@
 namespace Tests\Feature\Audit;
 
 use App\Listeners\StripeEventListener;
+use App\Mail\MembreFamilleAjouteMail;
 use App\Models\FamilyGroup;
 use App\Models\FamilyMember;
 use App\Policies\ElementCoffrePolicy;
 use App\Services\Crypto\RsaCryptoService;
 use Laravel\Cashier\Events\WebhookReceived;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Illuminate\Support\Facades\Mail;
 use Tests\Support\BrowserClient;
 use Tests\Support\LegacySchemaAuditTestCase;
 
@@ -65,6 +67,17 @@ class FamilyBillingTest extends LegacySchemaAuditTestCase
         $share = $member->sharesRecus()->sole();
         self::assertSame($familyKey, app(RsaCryptoService::class)->decrypterAvecClePrivee($share->data_key_destinataire_encrypted, BrowserClient::keyPair()['cle_privee']));
         self::assertSame($group->id, $share->family_group_id);
+
+        // Rien n'apparaît chez la personne invitée avant son accord.
+        $membership = FamilyMember::where('user_id', $member->id)->sole();
+        self::assertTrue($membership->estInvite());
+        $this->get('/famille')->assertOk()->assertSee('En attente');
+        $this->unlock($member);
+        self::assertNotContains($group->coffre_id, array_column($this->getJson('/coffre/donnees')->json('coffres'), 'id'));
+        $this->get('/famille')->assertOk()->assertSee('vous invite dans son groupe');
+        $this->post('/famille/invitations/'.$membership->id.'/accepter')->assertRedirect(route('famille.index'));
+        self::assertContains($group->coffre_id, array_column($this->getJson('/coffre/donnees')->json('coffres'), 'id'));
+        Mail::assertSent(MembreFamilleAjouteMail::class, fn ($mail) => $mail->hasTo($owner->email));
     }
 
     public function test_removing_a_member_flags_the_family_key_for_rotation(): void

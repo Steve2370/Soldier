@@ -6,22 +6,26 @@ use App\Models\FamilyMember;
 use Closure;
 use Illuminate\Http\Request;
 
+/**
+ * Pages Famille. Paramètre « titulaire » : actions réservées à qui possède lui-même le
+ * forfait (créer un groupe, inviter). Sans paramètre, être membre ou invité d'un groupe
+ * dont le propriétaire a le forfait suffit.
+ */
 class HasFamilySubscription
 {
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next, ?string $portee = null)
     {
         $user = $request->user();
-        $membership = $user
-            ? FamilyMember::with('group.owner')->where('user_id', $user->id)->first()
-            : null;
-        $billingUser = $membership?->group?->owner ?? $user;
+        $allowed = $user?->hasFamilyPlan()
+            || ($portee !== 'titulaire' && $user && FamilyMember::with('group.owner')->where('user_id', $user->id)->get()
+                ->contains(fn (FamilyMember $member) => (bool) $member->group?->owner?->hasFamilyPlan()));
 
-        if (! $billingUser || ! $billingUser->hasFamilyPlan()) {
-            return redirect()->route('pricing')->with('toast', [
-                'type' => 'warning',
-                'titre' => 'Abonnement requis',
-                'message' => 'Cette fonctionnalité est réservée au plan Famille.',
-            ]);
+        if (! $allowed) {
+            $message = 'Cette fonctionnalité est réservée au plan Famille.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 403)
+                : redirect()->route('pricing')->with('toast', ['type' => 'warning', 'titre' => 'Abonnement requis', 'message' => $message]);
         }
 
         return $next($request);

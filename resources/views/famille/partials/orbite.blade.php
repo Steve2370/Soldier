@@ -45,7 +45,7 @@
     </div>
 </div>
 
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .s-orbit { position: relative; width: 240px; height: 240px; max-width: 100%; flex-shrink: 0; }
     .s-orbit-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px dashed rgba(79,195,247,.35); }
     .s-orbit-rot { position: absolute; inset: 0; animation: s-spin 40s linear infinite; }

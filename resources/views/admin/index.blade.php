@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .admin-dashboard { --bg-card: rgba(4,10,16,0.9); --border-primary: var(--border); }
     .admin-dashboard table thead tr { background: rgba(79,195,247,0.04) !important; }
     .admin-dashboard table th { font-family: var(--font-mono); letter-spacing: .14em; font-weight: 400 !important; font-size: .66rem !important; }
@@ -37,7 +37,14 @@
         .admin-users-table td::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: 0.65rem; text-transform: uppercase; margin-bottom: 6px; }
     }
 </style>
-<div x-data="adminDashboard()" class="admin-dashboard">
+@php
+    $graphiques = [
+        'tab' => in_array(request('tab'), ['overview', 'users', 'famille', 'emails'], true) ? request('tab') : 'overview',
+        'inscriptions' => $inscriptionsParJour->map(fn ($item) => ['label' => date('d/m', strtotime($item->date)), 'value' => (int) $item->total])->values(),
+        'actions' => $actionsParType->map(fn ($item) => ['label' => $item->action, 'value' => (int) $item->total])->values(),
+    ];
+@endphp
+<div x-data="adminDashboard" data-props="{{ json_encode($graphiques) }}" class="admin-dashboard">
     @if($errors->any())
         <div role="alert" style="margin:0 0 20px;padding:16px;border:1px solid rgba(255,90,100,.5);background:rgba(255,90,100,.08);border-radius:12px;color:var(--text-primary);box-shadow:0 0 24px rgba(255,90,100,.15);">
             @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
@@ -219,6 +226,10 @@
                                 <button type="submit" class="btn-secondary">Offrir le forfait Famille</button>
                             </form>
                         @endif
+                        <form method="POST" action="{{ route('admin.users.sessions.fermer', $u) }}" style="margin-top:12px;">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="btn-secondary">Fermer les sessions</button>
+                        </form>
                         @if($u->id !== auth()->id())
                             <details style="margin-top:12px;">
                                 <summary style="color:var(--danger);border-color:rgba(255,90,100,.35);cursor:pointer;">Supprimer le compte</summary>
@@ -227,7 +238,7 @@
                                     <p>Suppression définitive de {{ $u->name }}, de ses coffres et de ses partages. Cette action est irréversible et ne résilie aucun paiement.</p>
                                     <label for="delete-email-{{ $u->id }}">Recopiez {{ $u->email }} pour confirmer :</label>
                                     <input id="delete-email-{{ $u->id }}" name="confirmation_email" type="email" required autocomplete="off" class="input" style="margin:8px 0;">
-                                    <button type="button" class="btn-secondary" @click="$el.closest('details').open = false">Annuler</button>
+                                    <button type="button" class="btn-secondary" data-close-details>Annuler</button>
                                     <button type="submit" class="btn-danger">Supprimer définitivement</button>
                                 </form>
                             </details>
@@ -365,76 +376,4 @@
 
 </div>
 
-@push('scripts')
-    <script>
-        const inscriptions = @js($inscriptionsParJour->map(fn ($item) => [
-            'label' => date('d/m', strtotime($item->date)),
-            'value' => (int) $item->total,
-        ])->values());
-        const actions = @js($actionsParType->map(fn ($item) => [
-            'label' => $item->action,
-            'value' => (int) $item->total,
-        ])->values());
-
-        function dessinerBarres(canvas, donnees, couleur) {
-            if (!canvas || !donnees.length || !canvas.clientWidth) return;
-            const ctx = canvas.getContext('2d');
-            canvas.width = canvas.clientWidth * devicePixelRatio;
-            canvas.height = canvas.clientHeight * devicePixelRatio;
-            ctx.scale(devicePixelRatio, devicePixelRatio);
-            const max = Math.max(...donnees.map((item) => item.value), 1);
-            const zoneLargeur = canvas.clientWidth / donnees.length;
-            const zoneHauteur = canvas.clientHeight - 30;
-            const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const debut = performance.now();
-
-            const peindre = (maintenant) => {
-                const t = reduit ? 1 : Math.min(1, (maintenant - debut) / 900);
-                const progression = 1 - Math.pow(1 - t, 3);
-                ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-                ctx.strokeStyle = 'rgba(79,195,247,0.08)';
-                for (let i = 0; i <= 4; i++) {
-                    const ligne = 5 + (zoneHauteur / 4) * i;
-                    ctx.beginPath(); ctx.moveTo(0, ligne); ctx.lineTo(canvas.clientWidth, ligne); ctx.stroke();
-                }
-                donnees.forEach((item, index) => {
-                    const barreHauteur = (item.value / max) * zoneHauteur * progression;
-                    const x = index * zoneLargeur + zoneLargeur * 0.2;
-                    const y = zoneHauteur - barreHauteur + 5;
-                    const degrade = ctx.createLinearGradient(0, y, 0, zoneHauteur + 5);
-                    degrade.addColorStop(0, couleur);
-                    degrade.addColorStop(1, 'rgba(79,195,247,0.08)');
-                    ctx.shadowColor = couleur;
-                    ctx.shadowBlur = 10;
-                    ctx.fillStyle = degrade;
-                    ctx.fillRect(x, y, zoneLargeur * 0.6, barreHauteur);
-                    ctx.shadowBlur = 0;
-                    const pas = Math.max(1, Math.ceil(42 / zoneLargeur));
-                    if (index % pas === 0) {
-                        ctx.fillStyle = '#8fa2b8';
-                        ctx.font = '10px "DM Mono", monospace';
-                        ctx.textAlign = 'center';
-                        ctx.fillText(item.label, x + zoneLargeur * 0.3, canvas.clientHeight - 8);
-                    }
-                });
-                if (t < 1) requestAnimationFrame(peindre);
-            };
-            requestAnimationFrame(peindre);
-        }
-
-        document.addEventListener('alpine:init', () => {
-            Alpine.data('adminDashboard', () => ({
-                tab: @js(in_array(request('tab'), ['overview', 'users', 'famille', 'emails'], true) ? request('tab') : 'overview'),
-                init() {
-                    this.$nextTick(() => this.initCharts());
-                    this.$watch('tab', (valeur) => { if (valeur === 'overview') this.$nextTick(() => this.initCharts()); });
-                },
-                initCharts() {
-                    dessinerBarres(document.getElementById('inscriptionsChart'), inscriptions, '#4fc3f7');
-                    dessinerBarres(document.getElementById('actionsChart'), actions, '#3df5c0');
-                }
-            }));
-        });
-    </script>
-@endpush
 @endsection

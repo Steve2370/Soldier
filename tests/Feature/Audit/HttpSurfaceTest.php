@@ -71,7 +71,7 @@ class HttpSurfaceTest extends LegacySchemaAuditTestCase
     {
         $admin = $this->user();
         $admin->forceFill(['is_admin' => true])->save();
-        $this->actingAs($admin)->get($uri)->assertOk();
+        $this->actingAsAdmin($admin)->get($uri)->assertOk();
     }
 
     public function test_unverified_user_cannot_open_vault(): void

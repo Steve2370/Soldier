@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // « Se souvenir de moi » : 30 jours (minutes), au lieu de plus d'un an par défaut.
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

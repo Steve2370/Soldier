@@ -167,9 +167,9 @@ class SettingsAndMfaTest extends LegacySchemaAuditTestCase
 
     public function test_totp_setup_validate_and_verify_with_pending_keys(): void
     {
-        [$user] = $this->registeredUser();
+        [$user, $browser] = $this->registeredUser();
         $this->unlock($user);
-        $response = $this->getJson('/settings/totp/configurer')->assertOk()->assertJsonStructure(['secret', 'otpauth_url']);
+        $response = $this->postJson('/settings/totp/configurer', ['auth_token' => $browser['auth_token']])->assertOk()->assertJsonStructure(['secret', 'otpauth_url']);
         $secret = $response->json('secret');
         $code = app(Google2FA::class)->getCurrentOtp($secret);
         $this->post('/settings/totp/valider', ['code' => $code])->assertRedirect(route('settings'));
@@ -180,6 +180,10 @@ class SettingsAndMfaTest extends LegacySchemaAuditTestCase
         self::assertStringNotContainsString($secret, $record->totp_secret_serveur);
         self::assertSame($secret, app(TotpSecretStore::class)->reveal($record));
         self::assertCount(8, $record->codes_recuperation);
+        // Affichés une fois à la personne, puis plus jamais.
+        $shown = session('codes_recuperation_afficher');
+        $this->get('/settings')->assertOk()->assertSee($shown[0])->assertSee($shown[7]);
+        $this->get('/settings')->assertOk()->assertDontSee($shown[0]);
         SessionHelper::stockerMfaPendante($user->id, 'totp');
         self::assertFalse(app(MfaService::class)->verifierCode($user, $code), 'The setup code was already consumed.');
         $nextCode = app(Google2FA::class)->oathTotp($secret, $record->last_totp_step + 1);

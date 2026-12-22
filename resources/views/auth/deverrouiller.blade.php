@@ -16,7 +16,7 @@
         </x-soldier.auth-panel>
 
         <div class="s-auth-main">
-            <div class="s-auth-box s-orbit-border" x-data="deverrouiller(@js(['nouveau' => $nouveau, 'retour' => $retour]))">
+            <div class="s-auth-box s-orbit-border" x-data="deverrouiller" data-props="{{ json_encode(['nouveau' => $nouveau, 'retour' => $retour]) }}">
                 <ol class="s-steps" aria-label="Étapes de connexion">
                     <li class="s-step is-done"><span class="s-step-num"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></span>Compte</li>
                     <li class="s-step-line is-done" aria-hidden="true"></li>
@@ -44,7 +44,7 @@
                             {{-- Aucun attribut name : le champ ne peut pas être soumis par un formulaire. --}}
                             <input :type="show ? 'text' : 'password'" id="master_password"
                                    class="input" placeholder="••••••••" autocomplete="current-password" autofocus
-                                   x-model="password" @input="nouveau && calculerEntropie()" :disabled="busy"
+                                   x-model="password" @input="calculerEntropie()" :disabled="busy"
                                    style="padding-right: 50px; border-color: rgba(61,245,192,0.35);">
                             <button type="button" @click="show = !show" class="eye-btn" aria-label="Afficher ou masquer le master password">
                                 <svg x-show="!show" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -80,7 +80,7 @@
                         </p>
                         <input type="text" id="code_confirmation" class="input" inputmode="numeric" maxlength="7"
                                placeholder="000000" autocomplete="one-time-code" x-model="code" :disabled="busy"
-                               x-effect="codeRequis && !busy && $nextTick(() => $el.focus())">
+                               x-effect="focusCode($el)">
                         <p role="status" x-show="info" x-text="info" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 10px;"></p>
                         <button type="button" @click="envoyerCode()" :disabled="busy"
                                 style="background: none; border: none; padding: 8px 0 0; color: var(--neon-soft); font-size: 0.8rem; cursor: pointer;">Renvoyer un code</button>

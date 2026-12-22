@@ -89,6 +89,11 @@ export function modifierService(id: number, type: string) {
             }
         },
 
+        saisirMdp(valeur: string): void {
+            this.motDePasse = valeur
+            this.calculerForce()
+        },
+
         calculerForce(): void {
             const mdp = this.motDePasse
             let alphabet = 0

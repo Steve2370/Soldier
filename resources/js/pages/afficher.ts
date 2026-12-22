@@ -5,6 +5,13 @@ import { faviconFor, hostOf } from '../vault/favicon'
 import { flashToast } from '../vault/flash'
 import type { ElementContent } from '../zk/vault'
 import { confirmDanger } from './dialog'
+import { scramble } from '../ui/effects'
+
+/** Propriétés ajoutées par Alpine à l'exécution. */
+interface AfficherMagics {
+    $nextTick(callback: () => void): void
+    $refs: Record<string, HTMLElement>
+}
 
 /** Lien cliquable uniquement pour http(s) : jamais « javascript: » ni autre schéma. */
 export function safeLink(url: string | null | undefined): string {
@@ -52,6 +59,15 @@ export function afficherService(id: number) {
             return Array.isArray(champs)
                 ? champs.filter(c => c && typeof c.nom === 'string').map(c => ({ nom: c.nom, valeur: String(c.valeur ?? '') }))
                 : []
+        },
+
+        get titre(): string {
+            return this.contenu?.label ?? ''
+        },
+
+        basculerMdp(this: AfficherMagics & { showMdp: boolean }): void {
+            this.showMdp = !this.showMdp
+            if (this.showMdp) this.$nextTick(() => { void scramble(this.$refs.mdp, this.$refs.mdp.textContent ?? '', 650) })
         },
 
         get hote(): string {

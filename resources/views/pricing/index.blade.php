@@ -171,7 +171,7 @@
 
 </div>
 
-<style>
+<style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     .pricing-hero { position: relative; padding: 90px 16px 56px; text-align: center; max-width: 760px; margin: 0 auto; }
     .pricing-hero h1 { font-size: clamp(2rem, 5vw, 3.3rem); font-weight: 400; line-height: 1.15; margin: 18px 0 16px; }
     .pricing-lead { font-size: 1rem; color: var(--text-secondary); line-height: 1.75; max-width: 540px; margin: 0 auto; }

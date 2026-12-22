@@ -43,6 +43,8 @@ final class ExtensionAuthController extends Controller
         $passwordOk = $this->hasher->check((string) $request->input('password'), $user?->password ?? $this->hasher->make('soldier-absent'));
         // Les comptes Google ou GitHub ont un mot de passe aléatoire : ils passent par OAuth.
         if (! $user || ! $passwordOk || $user->oauth_provider) {
+            ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé (extension)', $user?->id);
+
             return response()->json(['error' => 'Identifiants incorrects.'], 401);
         }
 
@@ -75,6 +77,8 @@ final class ExtensionAuthController extends Controller
         $type = $this->tokens->mfaType($user);
 
         if ($type === null || ! $this->mfa->verifierCode($user, (string) $request->input('code'), $type)) {
+            ActivityLogService::log('mfa_echec', 'Second facteur refusé (extension)', $user->id);
+
             return response()->json(['error' => 'Code incorrect ou expiré.'], 422);
         }
 
@@ -100,6 +104,8 @@ final class ExtensionAuthController extends Controller
             ], 409);
         }
         if (! $this->authTokens->verify($keys, (string) $request->input('auth_token'))) {
+            ActivityLogService::log('coffre_deverrouillage_echec', 'Master password incorrect (extension)', $user->id);
+
             return response()->json(['error' => 'master_password_incorrect', 'message' => 'Master password incorrect.'], 401);
         }
 

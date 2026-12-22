@@ -26,7 +26,7 @@ final class ShareAudienceResolver
         }
 
         abort_unless($sender->hasFamilyPlan(), 403);
-        $group = FamilyGroup::where('owner_id', $sender->id)->with('members.user.clesUser')->first();
+        $group = FamilyGroup::where('owner_id', $sender->id)->with(['members' => fn ($q) => $q->acceptes(), 'members.user.clesUser'])->first();
         $recipients = $group?->members->where('role', 'member')->pluck('user')->filter()
             ->reject(fn (User $user) => $user->id === $sender->id)->unique('id')->values() ?? collect();
         if ($recipients->isEmpty()) {

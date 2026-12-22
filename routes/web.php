@@ -110,7 +110,7 @@ Route::middleware(['auth', 'verified', 'vault.unlocked'])->group(function () {
     Route::put('/coffre/elements/{element}', [ElementController::class, 'update'])->middleware('throttle:120,1,coffre-ecriture')->name('coffre.elements.update');
     Route::post('/coffre/migration', [ElementController::class, 'migrate'])->middleware('throttle:30,1,coffre-migration')->name('coffre.migration');
 
-    Route::get('/favicon', [FaviconController::class, 'afficher'])->name('favicon');
+    Route::get('/favicon', [FaviconController::class, 'afficher'])->middleware('throttle:300,1,favicon')->name('favicon');
 
     Route::get('/generateur', [GenerateurController::class, 'index'])->name('generateur');
 
@@ -121,22 +121,22 @@ Route::middleware(['auth', 'verified', 'vault.unlocked'])->group(function () {
     Route::delete('/partage/{share}', [PartageController::class, 'revoquer'])->name('partage.revoquer');
     Route::patch('/partage/{invitation}/annuler', [PartageController::class, 'annulerInvitation'])->name('partage.annuler');
 
-    Route::post('/passkeys/options-inscription', [PasskeyController::class, 'optionsInscription'])->name('passkeys.options-inscription');
+    Route::post('/passkeys/options-inscription', [PasskeyController::class, 'optionsInscription'])->middleware('throttle:vault-unlock')->name('passkeys.options-inscription');
     Route::post('/passkeys/inscrire', [PasskeyController::class, 'inscrire'])->block(10, 10)->name('passkeys.inscrire');
     Route::delete('/passkeys/{passkey}', [PasskeyController::class, 'supprimer'])->name('passkeys.supprimer');
 
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
     Route::post('/settings/avatar', [SettingsController::class, 'changerAvatar'])->name('settings.avatar');
     Route::delete('/settings/avatar', [SettingsController::class, 'supprimerAvatar'])->name('settings.avatar.supprimer');
-    Route::post('/settings/mfa/email/activer', [SettingsController::class, 'activerMfaEmail'])->name('settings.mfa.email.activer');
+    Route::post('/settings/mfa/email/activer', [SettingsController::class, 'activerMfaEmail'])->middleware('throttle:3,1,mfa-email')->name('settings.mfa.email.activer');
     Route::post('/settings/mfa/email/desactiver', [SettingsController::class, 'desactiverMfaEmail'])->middleware('throttle:vault-unlock')->name('settings.mfa.email.desactiver');
-    Route::get('/settings/totp/configurer', [SettingsController::class, 'configurerTotp'])->name('settings.totp.configurer');
-    Route::post('/settings/totp/valider', [SettingsController::class, 'validerTotp'])->name('settings.totp.valider');
+    Route::post('/settings/totp/configurer', [SettingsController::class, 'configurerTotp'])->middleware('throttle:vault-unlock')->name('settings.totp.configurer');
+    Route::post('/settings/totp/valider', [SettingsController::class, 'validerTotp'])->middleware('throttle:10,1,totp-valider')->name('settings.totp.valider');
     Route::post('/settings/totp/desactiver', [SettingsController::class, 'desactiverTotp'])->middleware('throttle:vault-unlock')->name('settings.totp.desactiver');
     Route::post('/settings/mot-de-passe', [SettingsController::class, 'changerMotDePasse'])->middleware('throttle:vault-unlock')->name('settings.mot-de-passe');
     Route::post('/settings/nom', [SettingsController::class, 'changerNom'])->name('settings.nom');
     Route::delete('/settings/compte', [SettingsController::class, 'supprimerCompte'])->middleware('throttle:vault-unlock')->name('settings.compte.supprimer');
-    Route::post('/settings/mot-de-passe/compte', [SettingsController::class, 'changerMotDePasseCompte'])->name('settings.mot-de-passe.compte');
+    Route::post('/settings/mot-de-passe/compte', [SettingsController::class, 'changerMotDePasseCompte'])->middleware('throttle:mot-de-passe-compte')->name('settings.mot-de-passe.compte');
     Route::get('/settings/sessions', [SettingsController::class, 'sessions'])->name('settings.sessions');
     Route::delete('/settings/sessions/{sessionId}', [SettingsController::class, 'revoquerSession'])->name('settings.sessions.revoquer');
     Route::delete('/settings/sessions', [SettingsController::class, 'revoquerToutesSessions'])->name('settings.sessions.revoquer.toutes');
@@ -151,6 +151,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/logs', [AdminController::class, 'logs'])->name('logs');
     Route::get('/logs/export', [AdminController::class, 'exportLogs'])->name('logs.export');
     Route::delete('/users/{user}', [AdminController::class, 'supprimerUser'])->name('users.supprimer');
+    Route::delete('/users/{user}/sessions', [AdminController::class, 'deconnecterUser'])->name('users.sessions.fermer');
     Route::put('/users/{user}/family-grant', [AdminFamilyGrantController::class, 'store'])->name('users.family-grant.store');
     Route::delete('/users/{user}/family-grant', [AdminFamilyGrantController::class, 'destroy'])->name('users.family-grant.destroy');
     Route::post('/mail', [AdminController::class, 'envoyerMail'])->middleware('throttle:10,1,admin-mail')->name('mail.envoyer');
@@ -159,11 +160,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 Route::post('/stripe/webhook', [WebhookController::class, 'handleWebhook'])
     ->middleware(EnsureStripeWebhookConfigured::class)->name('cashier.webhook');
 
-Route::middleware(['auth', 'famille', 'vault.unlocked'])->prefix('famille')->name('famille.')->group(function () {
+Route::middleware(['auth', 'verified', 'famille', 'vault.unlocked'])->prefix('famille')->name('famille.')->group(function () {
     Route::get('/', [FamilleController::class, 'index'])->name('index');
-    Route::post('/creer', [FamilleController::class, 'creerGroupe'])->name('creer');
-    Route::post('/destinataire', [FamilleController::class, 'destinataire'])->middleware('throttle:20,1,famille-destinataire')->name('destinataire');
-    Route::post('/inviter', [FamilleController::class, 'inviter'])->middleware('throttle:10,1,famille-invitation')->name('inviter');
+    Route::post('/creer', [FamilleController::class, 'creerGroupe'])->middleware('famille:titulaire')->name('creer');
+    Route::post('/destinataire', [FamilleController::class, 'destinataire'])->middleware(['famille:titulaire', 'throttle:20,1,famille-destinataire'])->name('destinataire');
+    Route::post('/inviter', [FamilleController::class, 'inviter'])->middleware(['famille:titulaire', 'throttle:10,1,famille-invitation'])->name('inviter');
+    Route::post('/invitations/{member}/accepter', [FamilleController::class, 'accepter'])->name('invitations.accepter');
+    Route::delete('/invitations/{member}', [FamilleController::class, 'refuser'])->name('invitations.refuser');
     Route::delete('/membres/{member}', [FamilleController::class, 'retirer'])->name('retirer');
     Route::delete('/quitter', [FamilleController::class, 'quitter'])->name('quitter');
 });
@@ -172,5 +175,5 @@ Route::get('/privacy', fn () => view('privacy'))->name('privacy');
 Route::get('/invitation/{token}', [PartageController::class, 'accepter'])
     ->middleware(['auth', 'verified', 'vault.unlocked'])->name('partage.accepter');
 
-Route::post('/passkeys/options-connexion', [PasskeyController::class, 'optionsConnexion'])->name('passkeys.options-connexion');
+Route::post('/passkeys/options-connexion', [PasskeyController::class, 'optionsConnexion'])->middleware('throttle:30,1,passkey-options')->name('passkeys.options-connexion');
 Route::post('/passkeys/connecter', [PasskeyController::class, 'connecter'])->middleware('throttle:connexion')->block(10, 10)->name('passkeys.connecter');

@@ -13,6 +13,7 @@ use App\Services\Auth\Contracts\UserRegistrationNotificationInterface;
 use App\Services\Auth\ExtensionHandoffService;
 use App\Services\Auth\MfaChallengeService;
 use App\Services\Auth\MfaService;
+use App\Services\Auth\UnverifiedAccountRelease;
 use App\Services\Auth\UserRegistrationService;
 use App\Services\Logs\ActivityLogService;
 use App\Services\Notifications\Contracts\MailDeliveryInterface;
@@ -21,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -44,6 +46,7 @@ class AuthController extends Controller
         private readonly AccountEmailResolver $emails,
         private readonly MailDeliveryInterface $mailDelivery,
         private readonly VaultSession $vault,
+        private readonly UnverifiedAccountRelease $squattedAccounts,
     ) {}
 
     public function showInscription(): View|RedirectResponse
@@ -73,7 +76,7 @@ class AuthController extends Controller
         $this->vault->grant($user);
 
         $notificationEnvoyee = $this->registrationNotifications->envoyer($user);
-        ActivityLogService::log('inscription', 'Nouveau compte créé — '.$user->email, $user->id);
+        ActivityLogService::log('inscription', 'Nouveau compte créé', $user->id);
 
         session()->flash('toast', [
             'type' => $notificationEnvoyee ? 'info' : 'warning',
@@ -115,6 +118,12 @@ class AuthController extends Controller
         return view('auth.connexion-password');
     }
 
+    /** Hachage sans mot de passe correspondant, calculé une fois avec le coût configuré. */
+    private function dummyHash(): string
+    {
+        return Cache::rememberForever('connexion.hachage-absent', fn () => Hash::make(Str::random(40)));
+    }
+
     /** Mot de passe du compte uniquement ; le master password reste dans le navigateur. */
     public function connecter(ConnexionRequest $request): RedirectResponse
     {
@@ -124,8 +133,11 @@ class AuthController extends Controller
         }
 
         $candidate = $this->emails->find($email);
-        $valid = $candidate && Auth::validate(['email' => $candidate->email, 'password' => $request->password]);
+        // Même calcul bcrypt si le compte n'existe pas : la durée ne révèle pas quelles adresses sont inscrites.
+        $valid = Hash::check((string) $request->password, $candidate?->password ?? $this->dummyHash()) && $candidate;
         if (! $valid) {
+            ActivityLogService::log('connexion_echec', 'Mot de passe du compte refusé', $candidate?->id);
+
             return back()->withErrors(['password' => 'Mot de passe du compte incorrect.']);
         }
 
@@ -187,6 +199,8 @@ class AuthController extends Controller
 
         $user = User::findOrFail($userId);
         if (! $this->mfaService->verifierCode($user, (string) $request->input('code'), SessionHelper::typeMfaPending())) {
+            ActivityLogService::log('mfa_echec', 'Second facteur refusé', $user->id);
+
             return back()->withErrors(['code' => 'Code incorrect ou expiré.']);
         }
 
@@ -272,6 +286,12 @@ class AuthController extends Controller
             || ($provider === 'google' && ($oauthRaw['email_verified'] ?? null) !== true)
             || ($provider === 'github' && isset($oauthRaw['verified']) && $oauthRaw['verified'] !== true)) {
             return redirect()->route('connexion')->withErrors(['email' => 'L’adresse email du fournisseur OAuth n’est pas vérifiée.']);
+        }
+
+        // Le fournisseur prouve que l'adresse appartient à cette personne : un compte vide, créé
+        // par quelqu'un d'autre et jamais vérifié, ne doit pas lui barrer la route.
+        if (! $user) {
+            $this->squattedAccounts->releaseForProvenOwner($oauthEmail);
         }
 
         if (! $user && User::withTrashed()->whereRaw('LOWER(email) = ?', [mb_strtolower($oauthEmail)])->exists()) {

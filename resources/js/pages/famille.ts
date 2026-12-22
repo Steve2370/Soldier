@@ -64,6 +64,18 @@ export function famille(options: { coffreId: number | null; proprietaire: boolea
             }
         },
 
+        libelle(item: VaultItem): string {
+            return item.content?.label ?? '⚠ illisible'
+        },
+
+        initiale(item: VaultItem): string {
+            return (item.content?.label ?? '?').charAt(0).toUpperCase()
+        },
+
+        sousTitre(item: VaultItem): string {
+            return item.content?.url ? `${item.type} · ${item.content.url}` : item.type
+        },
+
         async supprimer(item: VaultItem): Promise<void> {
             if (!vault || !await confirmDanger('Supprimer ce service ?', `« ${item.content?.label ?? ''} » ira dans la corbeille pendant 30 jours.`)) return
             try {
